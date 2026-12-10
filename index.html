@@ -390,7 +390,6 @@
         </div>
       </div>
     </section>
-
   </main>
 
   <!-- Mobile Bottom Navigation Bar (เฉพาะจอมือถือ กดสลับหน้าได้ง่ายด้วยนิ้วโป้ง) -->
@@ -445,19 +444,12 @@
 
         <!-- Step 2: Instructions -->
         <div class="space-y-2 text-xs sm:text-sm text-slate-600">
-          <h4 class="font-bold text-slate-900 text-sm">วิธีสร้าง Web App URL ใน 4 ขั้นตอน (ใช้เวลาไม่ถึง 2 นาที):</h4>
+          <h4 class="font-bold text-slate-900 text-sm">วิธีสร้าง Web App URL ใน 4 ขั้นตอน:</h4>
           <ol class="list-decimal list-inside space-y-1.5 pl-1">
-            <li>สร้างไฟล์ <strong>Google Sheets</strong> ใหม่ (ไม่ต้องสร้างคอลัมน์เอง ระบบจะสร้างให้ 4 แท็บอัตโนมัติ: <code>Tents</code>, <code>Staging</code>, <code>Config</code>, <code>Logs</code>)</li>
+            <li>สร้างไฟล์ <strong>Google Sheets</strong> ใหม่ (ระบบจะสร้าง 4 แท็บอัตโนมัติ: <code>Tents</code>, <code>Staging</code>, <code>Config</code>, <code>Logs</code>)</li>
             <li>ไปที่เมนูด้านบน <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
             <li>ลบโค้ดเดิมทั้งหมดออก แล้วกดปุ่ม <strong>"คัดลอกโค้ด Code.gs"</strong> ด้านล่างไปวางแทน จากนั้นกดบันทึก (Ctrl+S)</li>
-            <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong>
-              <ul class="list-disc list-inside pl-5 mt-1 text-slate-500">
-                <li>ประเภท: เลือก <strong>เว็บแอป (Web app)</strong></li>
-                <li>ดำเนินการในฐานะ (Execute as): <strong>ฉัน (Me)</strong></li>
-                <li>ผู้ที่มีสิทธิ์เข้าถึง (Who has access): <strong>ทุกคน (Anyone)</strong></li>
-              </ul>
-            </li>
-            <li>กด Deploy อนุญาตสิทธิ์ให้เรียบร้อย แล้วนำ <strong>Web app URL</strong> มาวางในช่องสีเขียวด้านบนได้เลยครับ!</li>
+            <li>กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ (New deployment)</strong> (เลือก Web app | Execute as: Me | Who has access: Anyone)</li>
           </ol>
         </div>
 
@@ -545,17 +537,13 @@
   </div>
 
   <!-- ========================================================================= -->
-  <script type="text/plain" id="appsScriptTemplate">/**
- * ระบบบริหารจัดการคิว 12 เต็นท์ (ง1-ง4, จ1-จ8) + จุดกลางสนาม FIFO 2/3 จุด
- * วิธีใช้: วางโค้ดนี้ใน Extensions > Apps Script แล้ว Deploy เป็น Web App (Anyone)
- */
+  <!-- EMBEDDED APPS SCRIPT TEMPLATE (สำหรับคัดลอกไปวางใน Google Sheets)        -->
+  <!-- ========================================================================= -->
+  <script type="text/plain" id="appsScriptTemplate">const TENT_IDS = ['ง1', 'ง2', 'ง3', 'ง4', 'จ1', 'จ2', 'จ3', 'จ4', 'จ5', 'จ6', 'จ7', 'จ8'];
+const CACHE_KEY_STATE = 'STADIUM_QUEUE_STATE_V1';
 
-const TENT_IDS = ['ง1','ง2','ง3','ง4','จ1','จ2','จ3','จ4','จ5','จ6','จ7','จ8'];
-
-// สร้างชีตและข้อมูลเริ่มต้นอัตโนมัติหากยังไม่มี
 function ensureSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-
   let shTents = ss.getSheetByName('Tents');
   if (!shTents) {
     shTents = ss.insertSheet('Tents');
@@ -566,21 +554,7 @@ function ensureSheets() {
       const st = cnt === 0 ? 'ว่าง' : (cnt >= 70 ? 'เต็ม 70' : 'มีคนรอ');
       shTents.appendRow([id, cnt, 70, st, now, false, 0, 0]);
     });
-  } else {
-    if (shTents.getLastColumn() < 6) {
-      shTents.getRange(1, 6).setValue('disabled');
-      for (let i = 0; i < TENT_IDS.length; i++) shTents.getRange(i + 2, 6).setValue(false);
-    }
-    if (shTents.getLastColumn() < 8) {
-      shTents.getRange(1, 7).setValue('rounds');
-      shTents.getRange(1, 8).setValue('served_count');
-      for (let i = 0; i < TENT_IDS.length; i++) {
-        shTents.getRange(i + 2, 7).setValue(0);
-        shTents.getRange(i + 2, 8).setValue(0);
-      }
-    }
   }
-
   let shStaging = ss.getSheetByName('Staging');
   if (!shStaging) {
     shStaging = ss.insertSheet('Staging');
@@ -589,7 +563,6 @@ function ensureSheets() {
     shStaging.appendRow([2, '', 0, 0]);
     shStaging.appendRow([3, '', 0, 0]);
   }
-
   let shConfig = ss.getSheetByName('Config');
   if (!shConfig) {
     shConfig = ss.insertSheet('Config');
@@ -601,41 +574,36 @@ function ensureSheets() {
     shConfig.appendRow(['nextPointerIndex', 0]);
     shConfig.appendRow(['adminPin', '1234']);
     shConfig.getRange(7, 2).setNumberFormat('@').setValue('1234');
-  } else {
-    // ตรวจสอบว่ามีแถว adminPin หรือยัง หากยังไม่มีให้เพิ่มให้อัตโนมัติ
-    const lastRow = shConfig.getLastRow();
-    const keys = lastRow >= 2 ? shConfig.getRange(2, 1, lastRow - 1, 1).getValues().map(r => String(r[0])) : [];
-    if (keys.indexOf('adminPin') === -1) {
-      shConfig.appendRow(['adminPin', '1234']);
-      shConfig.getRange(shConfig.getLastRow(), 2).setNumberFormat('@').setValue('1234');
-    }
   }
-
   let shLogs = ss.getSheetByName('Logs');
   if (!shLogs) {
     shLogs = ss.insertSheet('Logs');
     shLogs.appendRow(['timestamp', 'message']);
     shLogs.appendRow([new Date().toLocaleTimeString('th-TH', { hour12: false }), 'สร้างฐานข้อมูลระบบคิว 12 เต็นท์เรียบร้อยแล้ว']);
   }
-
   return { shTents, shStaging, shConfig, shLogs };
 }
 
-// อ่านรหัส PIN กลางจากแท็บ Config (ไม่ส่งออกทาง doGet เพื่อความปลอดภัย)
+function getSheetsFast() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shTents = ss.getSheetByName('Tents');
+  const shStaging = ss.getSheetByName('Staging');
+  const shConfig = ss.getSheetByName('Config');
+  const shLogs = ss.getSheetByName('Logs');
+  if (!shTents || !shStaging || !shConfig || !shLogs) return ensureSheets();
+  return { shTents, shStaging, shConfig, shLogs };
+}
+
 function getAdminPinServer(shConfig) {
   const lastRow = shConfig.getLastRow();
   if (lastRow < 2) return '1234';
   const rows = shConfig.getRange(2, 1, lastRow - 1, 2).getValues();
   for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]).trim() === 'adminPin') {
-      const val = String(rows[i][1]).trim();
-      return val || '1234';
-    }
+    if (String(rows[i][0]).trim() === 'adminPin') return String(rows[i][1]).trim() || '1234';
   }
   return '1234';
 }
 
-// บันทึกรหัส PIN กลางลงแท็บ Config (เก็บแบบข้อความเพื่อรองรับเลข 0 นำหน้า)
 function setAdminPinServer(shConfig, newPin) {
   const lastRow = shConfig.getLastRow();
   const rows = lastRow >= 2 ? shConfig.getRange(2, 1, lastRow - 1, 2).getValues() : [];
@@ -649,92 +617,73 @@ function setAdminPinServer(shConfig, newPin) {
   shConfig.getRange(shConfig.getLastRow(), 2).setNumberFormat('@').setValue(String(newPin).trim());
 }
 
-// อ่านสถานะทั้งหมดเป็น JSON (ไม่ส่ง adminPin ออกไปให้หน้าเว็บ)
-function readState() {
-  const { shTents, shStaging, shConfig, shLogs } = ensureSheets();
-
+function readAllFromSheets(sheets) {
+  const { shTents, shStaging, shConfig, shLogs } = sheets || getSheetsFast();
   const tentRows = shTents.getRange(2, 1, TENT_IDS.length, 8).getValues();
   const tents = tentRows.map(r => ({
-    id: String(r[0]),
-    count: Number(r[1]) || 0,
-    capacity: Number(r[2]) || 70,
-    disabled: r[5] === true || r[5] === 'TRUE',
-    rounds: Number(r[6]) || 0,
-    servedCount: Number(r[7]) || 0
+    id: String(r[0]), count: Number(r[1]) || 0, capacity: Number(r[2]) || 70,
+    disabled: r[5] === true || r[5] === 'TRUE', rounds: Number(r[6]) || 0, servedCount: Number(r[7]) || 0
   }));
-
   const stagingRows = shStaging.getRange(2, 1, 3, 4).getValues();
   const spots = { 1: null, 2: null, 3: null };
   stagingRows.forEach(r => {
     const no = Number(r[0]);
-    if (r[1]) {
-      spots[no] = { tentId: String(r[1]), count: Number(r[2]) || 0, seq: Number(r[3]) || 0 };
-    }
+    if (r[1]) spots[no] = { tentId: String(r[1]), count: Number(r[2]) || 0, seq: Number(r[3]) || 0 };
   });
-
   const cfgLastRow = shConfig.getLastRow();
   const cfgRows = cfgLastRow >= 2 ? shConfig.getRange(2, 1, cfgLastRow - 1, 2).getValues() : [];
   const cfg = {};
+  let serverPin = '1234';
   cfgRows.forEach(r => {
     const k = String(r[0]).trim();
-    if (k !== 'adminPin') cfg[k] = Number(r[1]) || 0;
+    if (k === 'adminPin') { if (String(r[1]).trim()) serverPin = String(r[1]).trim(); }
+    else cfg[k] = Number(r[1]) || 0;
   });
-
   const lastLogRow = shLogs.getLastRow();
   let logs = [];
   if (lastLogRow >= 2) {
     const startRow = Math.max(2, lastLogRow - 29);
-    const numRows = lastLogRow - startRow + 1;
-    const rawLogs = shLogs.getRange(startRow, 1, numRows, 2).getValues();
+    const rawLogs = shLogs.getRange(startRow, 1, lastLogRow - startRow + 1, 2).getValues();
     logs = rawLogs.reverse().map(r => `[${r[0]}] ${r[1]}`);
   }
-
   return {
-    fieldMode: cfg.fieldMode || 3,
-    batchSize: cfg.batchSize || 70,
-    totalServed: cfg.totalServed || 0,
-    seqCounter: cfg.seqCounter || 1,
-    nextPointerIndex: cfg.nextPointerIndex || 0,
-    spots,
-    tents,
-    logs
+    serverPin,
+    state: {
+      fieldMode: cfg.fieldMode || 3, batchSize: cfg.batchSize || 70,
+      totalServed: cfg.totalServed || 0, seqCounter: cfg.seqCounter || 1,
+      nextPointerIndex: cfg.nextPointerIndex || 0, spots, tents, logs
+    }
   };
 }
 
-// เขียนสถานะกลับลง Google Sheets
-function writeState(state, logMsg) {
-  const { shTents, shStaging, shConfig, shLogs } = ensureSheets();
+function readState(sheets) { return readAllFromSheets(sheets).state; }
+
+function writeState(sheets, state, logMsg) {
+  const { shTents, shStaging, shConfig, shLogs } = sheets || getSheetsFast();
   const now = new Date().toLocaleTimeString('th-TH', { hour12: false });
-
-  const tentMatrix = state.tents.map(t => {
-    const st = t.disabled ? 'ปิดใช้งาน' : (t.count === 0 ? 'ว่าง' : (t.count >= 70 ? 'เต็ม 70' : 'มีคนรอ'));
-    return [t.id, t.count, t.capacity, st, now, !!t.disabled, Number(t.rounds) || 0, Number(t.servedCount) || 0];
-  });
-  shTents.getRange(2, 1, tentMatrix.length, 8).setValues(tentMatrix);
-
-  const stagingMatrix = [1, 2, 3].map(n => {
-    const s = state.spots[n];
-    return s ? [n, s.tentId, s.count, s.seq] : [n, '', 0, 0];
-  });
-  shStaging.getRange(2, 1, 3, 4).setValues(stagingMatrix);
-
-  shConfig.getRange(2, 1, 5, 2).setValues([
-    ['fieldMode', state.fieldMode],
-    ['batchSize', state.batchSize],
-    ['totalServed', state.totalServed],
-    ['seqCounter', state.seqCounter],
-    ['nextPointerIndex', state.nextPointerIndex]
+  const tentMatrix = state.tents.map(t => [
+    t.id, t.count, t.capacity,
+    t.disabled ? 'ปิดใช้งาน' : (t.count === 0 ? 'ว่าง' : (t.count >= 70 ? 'เต็ม 70' : 'มีคนรอ')),
+    now, !!t.disabled, Number(t.rounds) || 0, Number(t.servedCount) || 0
   ]);
-
+  shTents.getRange(2, 1, tentMatrix.length, 8).setValues(tentMatrix);
+  shStaging.getRange(2, 1, 3, 4).setValues([1, 2, 3].map(n => state.spots[n] ? [n, state.spots[n].tentId, state.spots[n].count, state.spots[n].seq] : [n, '', 0, 0]));
+  shConfig.getRange(2, 1, 5, 2).setValues([
+    ['fieldMode', state.fieldMode], ['batchSize', state.batchSize],
+    ['totalServed', state.totalServed], ['seqCounter', state.seqCounter], ['nextPointerIndex', state.nextPointerIndex]
+  ]);
   if (logMsg) {
     shLogs.appendRow([now, logMsg]);
+    state.logs = state.logs || [];
+    state.logs.unshift(`[${now}] ${logMsg}`);
+    if (state.logs.length > 30) state.logs.pop();
   }
+  try { CacheService.getScriptCache().put(CACHE_KEY_STATE, JSON.stringify(state), 10); } catch (e) {}
 }
 
 function getRequiredNextTentServer(state) {
   for (let i = 0; i < TENT_IDS.length; i++) {
-    const idx = (state.nextPointerIndex + i) % TENT_IDS.length;
-    const t = state.tents[idx];
+    const t = state.tents[(state.nextPointerIndex + i) % TENT_IDS.length];
     if (t && !t.disabled && t.count > 0) return t;
   }
   return null;
@@ -749,181 +698,94 @@ function getAvailableSpotServer(state) {
 
 function doGet() {
   try {
-    const state = readState();
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, state }))
-      .setMimeType(ContentService.MimeType.JSON);
+    const cache = CacheService.getScriptCache();
+    const cached = cache.get(CACHE_KEY_STATE);
+    if (cached) return ContentService.createTextOutput(`{"ok":true,"state":${cached}}`).setMimeType(ContentService.MimeType.JSON);
+    const state = readState(getSheetsFast());
+    try { cache.put(CACHE_KEY_STATE, JSON.stringify(state), 10); } catch (e) {}
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, state })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);
   }
 }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
+    if (!e || !e.postData || !e.postData.contents) throw new Error('ไม่พบข้อมูลคำสั่งที่ส่งมา');
     lock.waitLock(10000);
     const body = JSON.parse(e.postData.contents);
-    const { shConfig, shLogs } = ensureSheets();
-    const serverPin = getAdminPinServer(shConfig);
-
-    // 1. ตรวจสอบรหัส PIN ศูนย์ควบคุม
+    const sheets = getSheetsFast();
+    const { shConfig, shLogs } = sheets;
     if (body.action === 'verify_pin') {
-      const entered = String(body.pin || '').trim();
-      if (entered === serverPin) {
-        return ContentService.createTextOutput(JSON.stringify({ ok: true, valid: true }))
-          .setMimeType(ContentService.MimeType.JSON);
-      }
-      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'รหัส PIN ไม่ถูกต้อง' }))
-        .setMimeType(ContentService.MimeType.JSON);
+      const ok = String(body.pin || '').trim() === getAdminPinServer(shConfig);
+      return ContentService.createTextOutput(JSON.stringify(ok ? { ok: true, valid: true } : { ok: false, error: 'รหัส PIN ไม่ถูกต้อง' })).setMimeType(ContentService.MimeType.JSON);
     }
-
-    // 2. เปลี่ยนรหัส PIN กลางลงแท็บ Config
     if (body.action === 'change_pin') {
-      const cur = String(body.currentPin || '').trim();
-      const next = String(body.newPin || '').trim();
-      if (cur !== serverPin) throw new Error('รหัส PIN ปัจจุบันไม่ถูกต้อง');
-      if (next.length < 4) throw new Error('รหัส PIN ใหม่ต้องมีอย่างน้อย 4 หลัก');
-      setAdminPinServer(shConfig, next);
+      if (String(body.currentPin || '').trim() !== getAdminPinServer(shConfig)) throw new Error('รหัส PIN ปัจจุบันไม่ถูกต้อง');
+      if (String(body.newPin || '').trim().length < 4) throw new Error('รหัส PIN ใหม่ต้องมีอย่างน้อย 4 หลัก');
+      setAdminPinServer(shConfig, body.newPin);
       shLogs.appendRow([new Date().toLocaleTimeString('th-TH', { hour12: false }), '🔐 เปลี่ยนรหัส PIN กลางในแท็บ Config เรียบร้อยแล้ว']);
-      return ContentService.createTextOutput(JSON.stringify({ ok: true, state: readState() }))
-        .setMimeType(ContentService.MimeType.JSON);
+      const fresh = readState(sheets);
+      try { CacheService.getScriptCache().put(CACHE_KEY_STATE, JSON.stringify(fresh), 10); } catch (err) {}
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, state: fresh })).setMimeType(ContentService.MimeType.JSON);
     }
-
-    // 3. บังคับตรวจสอบ PIN ฝั่งเซิร์ฟเวอร์สำหรับทุกคำสั่งของศูนย์ควบคุม (ยกเว้นอัปเดตยอดจากเจ้าหน้าที่เต็นท์)
-    const staffAllowedActions = ['update_tent_delta', 'set_tent_exact'];
-    if (staffAllowedActions.indexOf(body.action) === -1) {
-      const providedPin = String(body.pin || '').trim();
-      if (providedPin !== serverPin) {
-        return ContentService.createTextOutput(JSON.stringify({
-          ok: false,
-          code: 'INVALID_PIN',
-          error: 'รหัส PIN ศูนย์ควบคุมไม่ถูกต้องหรือถูกเปลี่ยนใน Google Sheets แล้ว กรุณาปลดล็อกใหม่'
-        })).setMimeType(ContentService.MimeType.JSON);
-      }
+    const { state, serverPin } = readAllFromSheets(sheets);
+    if (['update_tent_delta', 'set_tent_exact'].indexOf(body.action) === -1 && String(body.pin || '').trim() !== serverPin) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: false, code: 'INVALID_PIN', error: 'รหัส PIN ศูนย์ควบคุมไม่ถูกต้อง' })).setMimeType(ContentService.MimeType.JSON);
     }
-
-    const state = readState();
     let logMsg = '';
-
-    if (body.action === 'set_field_mode') {
-      state.fieldMode = Number(body.mode) === 2 ? 2 : 3;
-      logMsg = `สลับโหมดกลางสนามเป็น ${state.fieldMode} จุด`;
-    }
-    else if (body.action === 'set_batch_size') {
-      state.batchSize = Number(body.size) === 35 ? 35 : 70;
-      logMsg = `ตั้งค่าขนาดการเรียกเป็นทีละ ${state.batchSize} คน`;
-    }
-    else if (body.action === 'update_tent_delta') {
-      const t = state.tents.find(x => x.id === body.tentId);
-      if (t && !t.disabled) {
-        t.count = Math.max(0, Math.min(70, t.count + Number(body.delta)));
-        logMsg = `อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`;
-      }
-    }
-    else if (body.action === 'set_tent_exact') {
-      const t = state.tents.find(x => x.id === body.tentId);
-      if (t && !t.disabled) {
-        t.count = Math.max(0, Math.min(70, Number(body.count)));
-        logMsg = `ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`;
-      }
-    }
-    else if (body.action === 'fill_all_tents') {
-      state.tents.forEach(t => { if (!t.disabled) t.count = 70; });
-      logMsg = 'เติมคนเต็ม 70 คนทุกเต็นท์ที่เปิดใช้งาน';
-    }
-    else if (body.action === 'toggle_disabled') {
-      const t = state.tents.find(x => x.id === body.tentId);
-      if (t) {
-        t.disabled = !t.disabled;
-        logMsg = t.disabled ? `⛔ ปิดใช้งานเต็นท์ ${t.id} ชั่วคราว (ข้ามคิว)` : `✅ เปิดใช้งานเต็นท์ ${t.id} อีกครั้ง`;
-      }
-    }
+    if (body.action === 'set_field_mode') { state.fieldMode = Number(body.mode) === 2 ? 2 : 3; logMsg = `สลับโหมดกลางสนามเป็น ${state.fieldMode} จุด`; }
+    else if (body.action === 'set_batch_size') { state.batchSize = Number(body.size) === 35 ? 35 : 70; logMsg = `ตั้งค่าขนาดการเรียกเป็นทีละ ${state.batchSize} คน`; }
+    else if (body.action === 'update_tent_delta') { const t = state.tents.find(x => x.id === body.tentId); if (t && !t.disabled) { t.count = Math.max(0, Math.min(70, t.count + Number(body.delta))); logMsg = `อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`; } }
+    else if (body.action === 'set_tent_exact') { const t = state.tents.find(x => x.id === body.tentId); if (t && !t.disabled) { t.count = Math.max(0, Math.min(70, Number(body.count))); logMsg = `ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`; } }
+    else if (body.action === 'fill_all_tents') { state.tents.forEach(t => { if (!t.disabled) t.count = 70; }); logMsg = 'เติมคนเต็ม 70 คนทุกเต็นท์ที่เปิดใช้งาน'; }
+    else if (body.action === 'toggle_disabled') { const t = state.tents.find(x => x.id === body.tentId); if (t) { t.disabled = !t.disabled; logMsg = t.disabled ? `⛔ ปิดใช้งานเต็นท์ ${t.id} ชั่วคราว` : `✅ เปิดใช้งานเต็นท์ ${t.id} อีกครั้ง`; } }
     else if (body.action === 'call_tent') {
       const emptySpot = getAvailableSpotServer(state);
       if (!emptySpot) throw new Error('จุดกลางสนามเต็มทุกจุดแล้ว');
-
       const requiredTent = getRequiredNextTentServer(state);
       if (!requiredTent) throw new Error('ไม่มีเต็นท์ที่พร้อมเรียกในขณะนี้');
-      if (body.tentId && body.tentId !== requiredTent.id) {
-        throw new Error(`ต้องเรียกเรียงตามลำดับ: คิวถัดไปคือเต็นท์ ${requiredTent.id}`);
-      }
-
+      if (body.tentId && body.tentId !== requiredTent.id) throw new Error(`ต้องเรียกเรียงตามลำดับ: คิวถัดไปคือเต็นท์ ${requiredTent.id}`);
       const callCount = Math.min(requiredTent.count, state.batchSize);
       requiredTent.count -= callCount;
       requiredTent.rounds = (requiredTent.rounds || 0) + 1;
       requiredTent.servedCount = (requiredTent.servedCount || 0) + callCount;
       state.spots[emptySpot] = { tentId: requiredTent.id, count: callCount, seq: state.seqCounter++ };
-
-      const idx = TENT_IDS.indexOf(requiredTent.id);
-      if (requiredTent.count === 0) state.nextPointerIndex = (idx + 1) % TENT_IDS.length;
-
-      const stMsg = requiredTent.count === 0 ? `เต็นท์ ${requiredTent.id} ว่าง` : `เหลือ ${requiredTent.count} คน`;
-      logMsg = `📢 เรียกเต็นท์ ${requiredTent.id} รอบที่ ${requiredTent.rounds} (${callCount} คน) เข้าจุดที่ ${emptySpot} | ${stMsg}`;
-    }
-    else if (body.action === 'cancel_spot') {
+      if (requiredTent.count === 0) state.nextPointerIndex = (TENT_IDS.indexOf(requiredTent.id) + 1) % TENT_IDS.length;
+      logMsg = `📢 เรียกเต็นท์ ${requiredTent.id} รอบที่ ${requiredTent.rounds} (${callCount} คน) เข้าจุดที่ ${emptySpot}`;
+    } else if (body.action === 'cancel_spot') {
       const spotNo = Number(body.spotNo);
       const spotData = state.spots[spotNo];
       if (!spotData) throw new Error(`จุดที่ ${spotNo} ว่างอยู่แล้ว`);
-
       const t = state.tents.find(x => x.id === spotData.tentId);
-      if (t) {
-        t.count = Math.min(70, t.count + spotData.count);
-        t.rounds = Math.max(0, (t.rounds || 0) - 1);
-        t.servedCount = Math.max(0, (t.servedCount || 0) - spotData.count);
-        state.nextPointerIndex = TENT_IDS.indexOf(t.id);
-      }
+      if (t) { t.count = Math.min(70, t.count + spotData.count); t.rounds = Math.max(0, (t.rounds || 0) - 1); t.servedCount = Math.max(0, (t.servedCount || 0) - spotData.count); state.nextPointerIndex = TENT_IDS.indexOf(t.id); }
       state.spots[spotNo] = null;
-      logMsg = `↩️ ยกเลิกคิวจุดที่ ${spotNo}: ดึงเต็นท์ ${spotData.tentId} (${spotData.count} คน) กลับเข้าเต็นท์`;
-    }
-    else if (body.action === 'release_spot1') {
+      logMsg = `↩️ ยกเลิกคิวจุดที่ ${spotNo}: ดึงเต็นท์ ${spotData.tentId} กลับเข้าเต็นท์`;
+    } else if (body.action === 'release_spot1') {
       if (!state.spots[1]) throw new Error('จุดที่ 1 ว่างอยู่แล้ว');
       const leaving = state.spots[1];
       state.totalServed += leaving.count;
       state.spots[1] = null;
-
-      let sourceSpot = null;
-      if (state.spots[2] && state.spots[3]) {
-        sourceSpot = state.spots[2].seq < state.spots[3].seq ? 2 : 3;
-      } else if (state.spots[2]) {
-        sourceSpot = 2;
-      } else if (state.spots[3]) {
-        sourceSpot = 3;
-      }
-
-      if (sourceSpot) {
-        state.spots[1] = state.spots[sourceSpot];
-        state.spots[sourceSpot] = null;
-        logMsg = `✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) ออกสนาม → ย้าย ${state.spots[1].tentId} จากจุด ${sourceSpot} มาจุด 1`;
-      } else {
-        logMsg = `✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) ออกจากสนามแล้ว`;
-      }
-    }
-    else if (body.action === 'reset_demo') {
-      state.totalServed = 0;
-      state.seqCounter = 1;
-      state.nextPointerIndex = 0;
-      state.spots = { 1: null, 2: null, 3: null };
-      state.tents.forEach((t, idx) => {
-        t.count = idx < 6 ? 70 : (idx === 6 ? 35 : 0);
-        t.disabled = false;
-        t.rounds = 0;
-        t.servedCount = 0;
-      });
+      let src = null;
+      if (state.spots[2] && state.spots[3]) src = state.spots[2].seq < state.spots[3].seq ? 2 : 3;
+      else if (state.spots[2]) src = 2;
+      else if (state.spots[3]) src = 3;
+      if (src) { state.spots[1] = state.spots[src]; state.spots[src] = null; logMsg = `✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) → ย้าย ${state.spots[1].tentId} มาจุด 1`; }
+      else logMsg = `✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) ออกจากสนามแล้ว`;
+    } else if (body.action === 'reset_demo') {
+      state.totalServed = 0; state.seqCounter = 1; state.nextPointerIndex = 0; state.spots = { 1: null, 2: null, 3: null };
+      state.tents.forEach((t, idx) => { t.count = idx < 6 ? 70 : (idx === 6 ? 35 : 0); t.disabled = false; t.rounds = 0; t.servedCount = 0; });
       logMsg = 'รีเซ็ตระบบกลับเป็นค่าเริ่มต้น';
     }
-
-    writeState(state, logMsg);
-    const updatedState = readState();
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, state: updatedState }))
-      .setMimeType(ContentService.MimeType.JSON);
+    writeState(sheets, state, logMsg);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, state })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
   }
-}
-</script>
+}</script>
 
   <!-- ========================================================================= -->
   <!-- MAIN APPLICATION JAVASCRIPT                                               -->
@@ -934,7 +796,7 @@ function doPost(e) {
     const STORAGE_KEY_LOCAL_PIN = 'stadium_queue_local_pin_v1';
     const SESSION_KEY_PIN = 'stadium_queue_session_pin_v1';
     const DEFAULT_ADMIN_PIN = '1234';
-    // วาง Web App URL ของ Google Apps Script ที่นี่ เพื่อให้ทุกเครื่องเชื่อมต่อ Google Sheets อัตโนมัติโดยไม่ต้องตั้งค่าหน้าเว็บ
+    // Web App URL ของ Google Apps Script (เชื่อมต่อ Google Sheets อัตโนมัติทุกเครื่อง)
     const DEFAULT_GS_URL = 'https://script.google.com/macros/s/AKfycbzj1Bd_PqasM3qn20KElVJqJOxqmvMmPooUIAUERMo5m_i3r-tyX3Tt-l5Jiqp9ckY/exec';
 
     let gsUrl = DEFAULT_GS_URL;
@@ -950,6 +812,7 @@ function doPost(e) {
     let actionQueue = Promise.resolve();
     let state = createInitialState();
 
+    // สร้างข้อมูลเริ่มต้น (ใช้ในโหมดจำลองก่อนเชื่อมต่อ)
     function createInitialState() {
       return {
         fieldMode: 3,
@@ -966,7 +829,7 @@ function doPost(e) {
           rounds: 0,
           servedCount: 0
         })),
-        logs: [`[${getNowTime()}] เริ่มต้นระบบจำลอง: ง1–จ2 เต็ม 70 คน, จ3 มี 35 คน พร้อมเรียกคิวตามลำดับ`]
+        logs: [`[${getNowTime()}] เริ่มต้นระบบ: ง1–จ2 เต็ม 70 คน, จ3 มี 35 คน พร้อมเรียกคิวตามลำดับ`]
       };
     }
 
@@ -980,6 +843,7 @@ function doPost(e) {
       return 'จุดที่ 3 (จุดพักคอย 2)';
     }
 
+    // แสดงแจ้งเตือนมุมขวาบน (แทน alert)
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
       if (!container) return;
@@ -1000,6 +864,7 @@ function doPost(e) {
       }, 3200);
     }
 
+    // ระบบเสียงประกาศภาษาไทย
     function speakText(text) {
       if (!voiceEnabled || !('speechSynthesis' in window)) return;
       try {
@@ -1008,9 +873,7 @@ function doPost(e) {
         utter.lang = 'th-TH';
         utter.rate = 0.95;
         window.speechSynthesis.speak(utter);
-      } catch (e) {
-        // Ignore TTS error
-      }
+      } catch (e) {}
     }
 
     function toggleVoice() {
@@ -1062,27 +925,19 @@ function doPost(e) {
     // INITIALIZATION
     // ==========================================
     function init() {
-      // Populate Staff Tent Dropdown
       const selectEl = document.getElementById('staffTentSelect');
       if (selectEl) {
         selectEl.innerHTML = TENT_IDS.map(id => `<option value="${id}">เต็นท์ ${id}</option>`).join('');
       }
 
-      // Load Apps Script Template into Setup Modal
       const tpl = document.getElementById('appsScriptTemplate');
       const preview = document.getElementById('codePreview');
-      if (tpl && preview) {
-        preview.textContent = tpl.textContent.trim();
-      }
+      if (tpl && preview) preview.textContent = tpl.textContent.trim();
 
-      // Restore saved Google Sheets URL & Admin PIN session
       try {
         const saved = localStorage.getItem(STORAGE_KEY_URL);
-        if (saved) {
-          gsUrl = saved;
-        } else if (DEFAULT_GS_URL) {
-          gsUrl = DEFAULT_GS_URL;
-        }
+        if (saved) gsUrl = saved;
+        else if (DEFAULT_GS_URL) gsUrl = DEFAULT_GS_URL;
         if (gsUrl && document.getElementById('gsUrlInput')) {
           document.getElementById('gsUrlInput').value = gsUrl;
         }
@@ -1094,11 +949,9 @@ function doPost(e) {
           currentSessionPin = savedSessionPin;
           isAdminUnlocked = true;
         }
-      } catch (e) {
-        // Ignore storage error in restricted iframe
-      }
+      } catch (e) {}
 
-      // Check URL params (?role=staff&tent=ง1 | ?role=display | ?role=summary | ?setup=1)
+      // ตรวจสอบพารามิเตอร์จาก URL (?role=staff&tent=ง1 | ?role=display | ?role=summary | ?setup=1)
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('tent') && TENT_IDS.includes(params.get('tent')) && selectEl) {
@@ -1110,15 +963,11 @@ function doPost(e) {
         if (params.get('setup') === '1') {
           setTimeout(() => openSetupModal(), 200);
         }
-      } catch (e) {
-        // Ignore URL param error
-      }
+      } catch (e) {}
 
-      // Start TV Clock
       updateTvClock();
       setInterval(updateTvClock, 1000);
 
-      // Start Polling if connected to Google Sheets
       if (gsUrl) {
         updateSyncUI('syncing', 'กำลังเชื่อมต่อ Google Sheets...');
         fetchStateFromSheet(true);
@@ -1136,7 +985,7 @@ function doPost(e) {
     }
 
     // ==========================================
-    // GOOGLE SHEETS SYNC & POLLING
+    // GOOGLE SHEETS SYNC & OPTIMISTIC UI QUEUE
     // ==========================================
     function startPolling() {
       stopPolling();
@@ -1154,7 +1003,6 @@ function doPost(e) {
 
     async function fetchStateFromSheet(showNotice = false) {
       if (!gsUrl) return;
-      // ข้ามการดึงข้อมูลอัตโนมัติหากกำลังมีคำสั่งรอส่งไป Google Sheets เพื่อไม่ให้ทับค่าที่เพิ่งกด
       if (pendingActions > 0 && !showNotice) return;
       const myEpoch = syncEpoch;
       isSyncing = true;
@@ -1162,7 +1010,6 @@ function doPost(e) {
         const res = await fetch(gsUrl, { method: 'GET', cache: 'no-store' });
         const json = await res.json();
         if (json && json.ok && json.state) {
-          // หากระหว่างดึงข้อมูลมีการกดสั่งการใหม่ ให้ทิ้งผลลัพธ์เก่านี้ไป
           if (pendingActions > 0 || myEpoch !== syncEpoch) return;
           state = json.state;
           updateSyncUI('online', 'เชื่อมต่อ Google Sheets แล้ว');
@@ -1189,12 +1036,10 @@ function doPost(e) {
       }
     }
 
+    // ส่งคำสั่งแบบ Optimistic UI (อัปเดตหน้าจอทันที 0 วินาที แล้วซิงค์ลง Sheet ตามคิวเบื้องหลัง)
     async function sendAction(payload, localMutator, speechMsg = '') {
-      // 1. อัปเดตหน้าจอทันที (Optimistic UI) เพื่อให้คลิกแล้วลื่นไหลไม่ค้างรอ Google Sheets
       try {
-        if (typeof localMutator === 'function') {
-          localMutator();
-        }
+        if (typeof localMutator === 'function') localMutator();
         render();
         if (speechMsg) speakText(speechMsg);
       } catch (err) {
@@ -1202,10 +1047,8 @@ function doPost(e) {
         return false;
       }
 
-      // หากเป็นโหมดจำลอง ไม่ต้องส่งไป Google Sheets
       if (!gsUrl) return true;
 
-      // 2. เข้าคิวส่งคำสั่งไปบันทึกที่ Google Sheets เบื้องหลังตามลำดับ (Sequential Queue)
       const body = { ...payload };
       if (currentSessionPin) body.pin = currentSessionPin;
 
@@ -1233,23 +1076,16 @@ function doPost(e) {
             }
             return true;
           } else {
-            if (json && json.code === 'INVALID_PIN') {
-              lockAdminMode(false);
-            }
+            if (json && json.code === 'INVALID_PIN') lockAdminMode(false);
             showToast((json && json.error) || 'ไม่สามารถบันทึกคำสั่งได้', 'error');
-            if (pendingActions === 0) {
-              // ดึงข้อมูลจริงจาก Sheet กลับมาแสดงเพื่อย้อนคืนค่าที่ไม่ผ่านการตรวจสอบ
-              await fetchStateFromSheet(false);
-            }
+            if (pendingActions === 0) await fetchStateFromSheet(false);
             return false;
           }
         } catch (err) {
           pendingActions = Math.max(0, pendingActions - 1);
           updateSyncUI('error', 'ส่งคำสั่งไม่สำเร็จ');
           showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ Sheet: ' + err.message, 'error');
-          if (pendingActions === 0) {
-            await fetchStateFromSheet(false);
-          }
+          if (pendingActions === 0) await fetchStateFromSheet(false);
           return false;
         }
       };
@@ -1260,4 +1096,905 @@ function doPost(e) {
     }
 
     function addLocalLog(msg) {
-// ... existing code ... -->
+      state.logs = state.logs || [];
+      state.logs.unshift(`[${getNowTime()}] ${msg}`);
+      if (state.logs.length > 30) state.logs.pop();
+    }
+
+    // ==========================================
+    // QUEUE LOGIC HELPERS
+    // ==========================================
+    function getAvailableSpot() {
+      if (!state.spots[1]) return 1;
+      if (!state.spots[2]) return 2;
+      if (state.fieldMode === 3 && !state.spots[3]) return 3;
+      return null;
+    }
+
+    function getNextSpotToMoveTo1() {
+      if (state.spots[2] && state.spots[3]) {
+        return state.spots[2].seq < state.spots[3].seq ? 2 : 3;
+      }
+      if (state.spots[2]) return 2;
+      if (state.spots[3]) return 3;
+      return null;
+    }
+
+    function getOrderedReadyTents() {
+      const list = [];
+      for (let i = 0; i < TENT_IDS.length; i++) {
+        const idx = (state.nextPointerIndex + i) % TENT_IDS.length;
+        const t = state.tents[idx];
+        if (t && !t.disabled && t.count > 0) list.push(t);
+      }
+      return list;
+    }
+
+    function getRequiredNextTent() {
+      const list = getOrderedReadyTents();
+      return list.length > 0 ? list[0] : null;
+    }
+
+    // ==========================================
+    // ADMIN PERMISSION & PIN MANAGEMENT
+    // ==========================================
+    function requireAdminUnlock() {
+      if (isAdminUnlocked) return true;
+      showToast('โหมดดูอย่างเดียว กรุณาใส่รหัส PIN ศูนย์ควบคุมก่อนสั่งการ', 'warning');
+      openPinModal();
+      return false;
+    }
+
+    function openPinModal() {
+      const modal = document.getElementById('pinModal');
+      document.getElementById('pinModalTitle').textContent = '🔑 ปลดล็อกสิทธิ์ศูนย์ควบคุม';
+      document.getElementById('pinUnlockBox').classList.remove('hidden');
+      document.getElementById('pinChangeBox').classList.add('hidden');
+      document.getElementById('pinForgotBox').classList.add('hidden');
+      document.getElementById('pinErrorMsg').classList.add('hidden');
+      document.getElementById('pinInput').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('pinInput').focus(), 80);
+    }
+
+    function openChangePinModal() {
+      if (!requireAdminUnlock()) return;
+      const modal = document.getElementById('pinModal');
+      document.getElementById('pinModalTitle').textContent = '⚙️ เปลี่ยนรหัส PIN ศูนย์ควบคุม';
+      document.getElementById('pinUnlockBox').classList.add('hidden');
+      document.getElementById('pinChangeBox').classList.remove('hidden');
+      document.getElementById('pinForgotBox').classList.add('hidden');
+      document.getElementById('newPinErrorMsg').classList.add('hidden');
+      document.getElementById('newPinInput').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('newPinInput').focus(), 80);
+    }
+
+    function openForgotPinBox() {
+      document.getElementById('pinModalTitle').textContent = '🛡️ วิธีดูหรือแก้ไขรหัส PIN กลาง';
+      document.getElementById('pinUnlockBox').classList.add('hidden');
+      document.getElementById('pinChangeBox').classList.add('hidden');
+      document.getElementById('pinForgotBox').classList.remove('hidden');
+    }
+
+    function closePinModal() {
+      const modal = document.getElementById('pinModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function submitPin() {
+      const entered = (document.getElementById('pinInput').value || '').trim();
+      const errEl = document.getElementById('pinErrorMsg');
+      const btn = document.getElementById('btnSubmitPin');
+
+      if (!entered) {
+        errEl.textContent = 'กรุณากรอกรหัส PIN';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (gsUrl) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังตรวจ...';
+        try {
+          const res = await fetch(gsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'verify_pin', pin: entered })
+          });
+          const json = await res.json();
+          if (json && json.ok && json.valid) {
+            isAdminUnlocked = true;
+            currentSessionPin = entered;
+            try { sessionStorage.setItem(SESSION_KEY_PIN, entered); } catch (e) {}
+            closePinModal();
+            showToast('ปลดล็อกสิทธิ์ศูนย์ควบคุมเรียบร้อยแล้ว', 'success');
+            render();
+          } else {
+            errEl.textContent = (json && json.error) || 'รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่';
+            errEl.classList.remove('hidden');
+          }
+        } catch (err) {
+          errEl.textContent = 'ไม่สามารถเชื่อมต่อตรวจสอบ PIN ได้';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'ปลดล็อก';
+        }
+      } else {
+        if (entered === localDemoPin) {
+          isAdminUnlocked = true;
+          currentSessionPin = entered;
+          try { sessionStorage.setItem(SESSION_KEY_PIN, entered); } catch (e) {}
+          closePinModal();
+          showToast('ปลดล็อกสิทธิ์ศูนย์ควบคุมแล้ว (โหมดจำลอง)', 'success');
+          render();
+        } else {
+          errEl.textContent = 'รหัส PIN ไม่ถูกต้อง (ค่าเริ่มต้นโหมดจำลอง: 1234)';
+          errEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function saveNewPin() {
+      const nextPin = (document.getElementById('newPinInput').value || '').trim();
+      const errEl = document.getElementById('newPinErrorMsg');
+      const btn = document.getElementById('btnSaveNewPin');
+
+      if (nextPin.length < 4) {
+        errEl.textContent = 'กรุณากรอกรหัสอย่างน้อย 4 หลัก';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (gsUrl) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังบันทึก...';
+        try {
+          const res = await fetch(gsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'change_pin', currentPin: currentSessionPin, newPin: nextPin })
+          });
+          const json = await res.json();
+          if (json && json.ok) {
+            currentSessionPin = nextPin;
+            try { sessionStorage.setItem(SESSION_KEY_PIN, nextPin); } catch (e) {}
+            if (json.state) state = json.state;
+            closePinModal();
+            showToast('บันทึกรหัส PIN กลางลง Google Sheets เรียบร้อยแล้ว', 'success');
+            render();
+          } else {
+            errEl.textContent = (json && json.error) || 'เปลี่ยนรหัส PIN ไม่สำเร็จ';
+            errEl.classList.remove('hidden');
+          }
+        } catch (err) {
+          errEl.textContent = 'เชื่อมต่อ Google Sheets ไม่สำเร็จ';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'บันทึกรหัสใหม่';
+        }
+      } else {
+        localDemoPin = nextPin;
+        currentSessionPin = nextPin;
+        try {
+          localStorage.setItem(STORAGE_KEY_LOCAL_PIN, nextPin);
+          sessionStorage.setItem(SESSION_KEY_PIN, nextPin);
+        } catch (e) {}
+        closePinModal();
+        showToast('เปลี่ยนรหัส PIN แล้ว (โหมดจำลอง)', 'success');
+      }
+    }
+
+    function lockAdminMode(showMsg = true) {
+      isAdminUnlocked = false;
+      currentSessionPin = '';
+      try { sessionStorage.removeItem(SESSION_KEY_PIN); } catch (e) {}
+      if (showMsg) showToast('ล็อกกลับเป็นโหมดดูอย่างเดียวแล้ว', 'info');
+      render();
+    }
+
+    // ==========================================
+    // ADMIN & STAFF ACTIONS
+    // ==========================================
+    function setFieldMode(mode) {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'set_field_mode', mode }, () => {
+        state.fieldMode = mode === 2 ? 2 : 3;
+        addLocalLog(`สลับโหมดกลางสนามเป็น ${state.fieldMode} จุด`);
+      });
+    }
+
+    function setBatchSize(size) {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'set_batch_size', size }, () => {
+        state.batchSize = size === 35 ? 35 : 70;
+        addLocalLog(`ตั้งค่าขนาดการเรียกเป็นทีละ ${state.batchSize} คน`);
+      });
+    }
+
+    function toggleTentDisabled(tentId) {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'toggle_disabled', tentId }, () => {
+        const t = state.tents.find(x => x.id === tentId);
+        if (t) {
+          t.disabled = !t.disabled;
+          addLocalLog(t.disabled ? `⛔ ปิดใช้งานเต็นท์ ${t.id} ชั่วคราว (ข้ามคิว)` : `✅ เปิดใช้งานเต็นท์ ${t.id} อีกครั้ง`);
+        }
+      });
+    }
+
+    function adminUpdateTent(tentId, delta) {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'update_tent_delta', tentId, delta }, () => {
+        const t = state.tents.find(x => x.id === tentId);
+        if (t && !t.disabled) {
+          t.count = Math.max(0, Math.min(70, t.count + delta));
+          addLocalLog(`อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
+        }
+      });
+    }
+
+    function adminSetTent(tentId, count) {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'set_tent_exact', tentId, count }, () => {
+        const t = state.tents.find(x => x.id === tentId);
+        if (t && !t.disabled) {
+          t.count = Math.max(0, Math.min(70, count));
+          addLocalLog(`ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
+        }
+      });
+    }
+
+    function fillAllEmptyTents() {
+      if (!requireAdminUnlock()) return;
+      sendAction({ action: 'fill_all_tents' }, () => {
+        state.tents.forEach(t => { if (!t.disabled) t.count = 70; });
+        addLocalLog('เติมคนเต็ม 70 คนทุกเต็นท์ที่เปิดใช้งาน');
+      });
+    }
+
+    function callTentToField(tentId) {
+      if (!requireAdminUnlock()) return;
+      const emptySpot = getAvailableSpot();
+      if (!emptySpot) {
+        showToast('จุดกลางสนามเต็มทุกจุดแล้ว กรุณาปล่อยจุดที่ 1 ก่อน', 'warning');
+        return;
+      }
+      const requiredTent = getRequiredNextTent();
+      if (!requiredTent) {
+        showToast('ไม่มีเต็นท์ที่พร้อมเรียกในขณะนี้', 'warning');
+        return;
+      }
+      if (tentId && tentId !== requiredTent.id) {
+        showToast(`ต้องเรียกเรียงตามลำดับ: คิวถัดไปคือเต็นท์ ${requiredTent.id}`, 'warning');
+        return;
+      }
+
+      const callCount = Math.min(requiredTent.count, state.batchSize);
+      const speech = `ขอเชิญประชาชนจากเต็นท์ ${requiredTent.id} จำนวน ${callCount} คน เคลื่อนแถวเข้าสู่กลางสนาม จุดที่ ${emptySpot} ค่ะ`;
+
+      sendAction({ action: 'call_tent', tentId: requiredTent.id }, () => {
+        requiredTent.count -= callCount;
+        requiredTent.rounds = (requiredTent.rounds || 0) + 1;
+        requiredTent.servedCount = (requiredTent.servedCount || 0) + callCount;
+        state.spots[emptySpot] = { tentId: requiredTent.id, count: callCount, seq: state.seqCounter++ };
+        if (requiredTent.count === 0) {
+          state.nextPointerIndex = (TENT_IDS.indexOf(requiredTent.id) + 1) % TENT_IDS.length;
+        }
+        const stMsg = requiredTent.count === 0 ? `เต็นท์ ${requiredTent.id} ว่าง` : `เหลือ ${requiredTent.count} คน`;
+        addLocalLog(`📢 เรียกเต็นท์ ${requiredTent.id} รอบที่ ${requiredTent.rounds} (${callCount} คน) เข้าจุดที่ ${emptySpot} | ${stMsg}`);
+      }, speech);
+    }
+
+    function autoCallNextTent() {
+      const next = getRequiredNextTent();
+      if (!next) {
+        showToast('ไม่มีเต็นท์ที่พร้อมเรียกในขณะนี้', 'warning');
+        return;
+      }
+      callTentToField(next.id);
+    }
+
+    function cancelSpotCall(spotNo) {
+      if (!requireAdminUnlock()) return;
+      const spotData = state.spots[spotNo];
+      if (!spotData) return;
+
+      sendAction({ action: 'cancel_spot', spotNo }, () => {
+        const t = state.tents.find(x => x.id === spotData.tentId);
+        if (t) {
+          t.count = Math.min(70, t.count + spotData.count);
+          t.rounds = Math.max(0, (t.rounds || 0) - 1);
+          t.servedCount = Math.max(0, (t.servedCount || 0) - spotData.count);
+          state.nextPointerIndex = TENT_IDS.indexOf(t.id);
+        }
+        state.spots[spotNo] = null;
+        addLocalLog(`↩️ ยกเลิกคิวจุดที่ ${spotNo}: ดึงเต็นท์ ${spotData.tentId} (${spotData.count} คน) กลับเข้าเต็นท์`);
+      });
+    }
+
+    function releaseSpot1() {
+      if (!requireAdminUnlock()) return;
+      if (!state.spots[1]) return;
+
+      const leaving = state.spots[1];
+      const nextSrc = getNextSpotToMoveTo1();
+      const movingTent = nextSrc ? state.spots[nextSrc] : null;
+      const speech = movingTent
+        ? `เชิญแถวจากเต็นท์ ${movingTent.tentId} ที่จุดที่ ${nextSrc} เคลื่อนแถวเข้าสู่จุดที่ 1 ค่ะ`
+        : '';
+
+      sendAction({ action: 'release_spot1' }, () => {
+        state.totalServed += leaving.count;
+        state.spots[1] = null;
+        if (nextSrc && state.spots[nextSrc]) {
+          state.spots[1] = state.spots[nextSrc];
+          state.spots[nextSrc] = null;
+          addLocalLog(`✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) ออกสนาม → ย้าย ${state.spots[1].tentId} จากจุด ${nextSrc} มาจุด 1`);
+        } else {
+          addLocalLog(`✅ ปล่อย ${leaving.tentId} (${leaving.count} คน) ออกจากสนามแล้ว`);
+        }
+      }, speech);
+    }
+
+    // เจ้าหน้าที่เต็นท์อัปเดตยอดคน (ไม่ต้องใช้ PIN)
+    function staffUpdateCount(delta) {
+      const tentId = document.getElementById('staffTentSelect').value;
+      const t = state.tents.find(x => x.id === tentId);
+      if (!t) return;
+      if (t.disabled) {
+        showToast(`เต็นท์ ${tentId} ถูกปิดใช้งานชั่วคราวโดยศูนย์ควบคุม`, 'warning');
+        return;
+      }
+      sendAction({ action: 'update_tent_delta', tentId, delta }, () => {
+        t.count = Math.max(0, Math.min(70, t.count + delta));
+        addLocalLog(`อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
+      });
+    }
+
+    function staffSetCount(count) {
+      const tentId = document.getElementById('staffTentSelect').value;
+      const t = state.tents.find(x => x.id === tentId);
+      if (!t) return;
+      if (t.disabled) {
+        showToast(`เต็นท์ ${tentId} ถูกปิดใช้งานชั่วคราวโดยศูนย์ควบคุม`, 'warning');
+        return;
+      }
+      sendAction({ action: 'set_tent_exact', tentId, count }, () => {
+        t.count = Math.max(0, Math.min(70, count));
+        addLocalLog(`ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
+      });
+    }
+
+    // ==========================================
+    // MODALS (SETUP & RESET)
+    // ==========================================
+    function openSetupModal() {
+      const m = document.getElementById('setupModal');
+      if (document.getElementById('gsUrlInput')) document.getElementById('gsUrlInput').value = gsUrl || '';
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSetupModal() {
+      const m = document.getElementById('setupModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveGsUrl() {
+      const url = (document.getElementById('gsUrlInput').value || '').trim();
+      if (!url || !url.startsWith('http')) {
+        showToast('กรุณาวาง Web App URL ที่ถูกต้อง (ขึ้นต้นด้วย https://)', 'warning');
+        return;
+      }
+      gsUrl = url;
+      try { localStorage.setItem(STORAGE_KEY_URL, url); } catch (e) {}
+      closeSetupModal();
+      updateSyncUI('syncing', 'กำลังเชื่อมต่อ Google Sheets...');
+      fetchStateFromSheet(true);
+      startPolling();
+    }
+
+    function disconnectGsUrl() {
+      gsUrl = '';
+      stopPolling();
+      try { localStorage.removeItem(STORAGE_KEY_URL); } catch (e) {}
+      closeSetupModal();
+      updateSyncUI('demo', 'โหมดจำลอง (ยังไม่เชื่อม Sheet)');
+      showToast('ตัดการเชื่อมต่อแล้ว กลับสู่โหมดจำลอง', 'info');
+    }
+
+    function copyAppsScript() {
+      const text = document.getElementById('codePreview').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('คัดลอกโค้ด Code.gs เรียบร้อยแล้ว', 'success');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('คัดลอกโค้ด Code.gs เรียบร้อยแล้ว', 'success'); }
+      catch (e) { showToast('กรุณาคลุมดำแล้วกด Ctrl+C เพื่อคัดลอก', 'warning'); }
+      ta.remove();
+    }
+
+    function openResetModal() {
+      if (!requireAdminUnlock()) return;
+      const m = document.getElementById('resetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmReset() {
+      closeResetModal();
+      sendAction({ action: 'reset_demo' }, () => {
+        state = createInitialState();
+      });
+      showToast('รีเซ็ตระบบเรียบร้อยแล้ว', 'success');
+    }
+
+    // ==========================================
+    // VIEW SWITCHING
+    // ==========================================
+    function switchRole(role) {
+      currentRole = role;
+      const views = {
+        admin: 'viewAdmin',
+        staff: 'viewStaff',
+        display: 'viewDisplay',
+        summary: 'viewSummary'
+      };
+      const deskTabs = {
+        admin: 'tabAdmin',
+        staff: 'tabStaff',
+        display: 'tabDisplay',
+        summary: 'tabSummary'
+      };
+      const mobTabs = {
+        admin: 'mobTabAdmin',
+        staff: 'mobTabStaff',
+        display: 'mobTabDisplay',
+        summary: 'mobTabSummary'
+      };
+
+      Object.keys(views).forEach(k => {
+        const sec = document.getElementById(views[k]);
+        if (sec) sec.classList.toggle('hidden', k !== role);
+
+        const dt = document.getElementById(deskTabs[k]);
+        if (dt) {
+          dt.className = k === role
+            ? 'px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-sm transition'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        }
+
+        const mt = document.getElementById(mobTabs[k]);
+        if (mt) {
+          mt.className = k === role
+            ? 'flex flex-col items-center justify-center py-2 rounded-xl text-blue-700 bg-blue-50 font-bold transition active:scale-95'
+            : 'flex flex-col items-center justify-center py-2 rounded-xl text-slate-500 hover:text-slate-900 font-medium transition active:scale-95';
+        }
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    // ==========================================
+    // RENDER ALL VIEWS
+    // ==========================================
+    function render() {
+      renderAdminView();
+      renderStaffView();
+      renderDisplayView();
+      renderSummaryView();
+    }
+
+    function renderAdminView() {
+      // 1. Admin Lock Slim Banner
+      const banner = document.getElementById('adminLockBanner');
+      const lockIcon = document.getElementById('adminLockIcon');
+      const lockTitle = document.getElementById('adminLockTitle');
+      const lockActions = document.getElementById('adminLockActions');
+
+      if (isAdminUnlocked) {
+        banner.className = 'rounded-xl border px-3 py-1.5 sm:px-3.5 flex items-center justify-between gap-2 transition bg-emerald-50/90 border-emerald-200';
+        lockIcon.textContent = '🔓';
+        lockTitle.className = 'text-xs font-bold text-emerald-900 truncate';
+        lockTitle.textContent = 'ปลดล็อกสิทธิ์ศูนย์ควบคุมแล้ว';
+        lockActions.innerHTML = `
+          <button onclick="openSetupModal()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition">🗄️ Sheet</button>
+          <button onclick="openChangePinModal()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold transition">⚙️ เปลี่ยน PIN</button>
+          <button onclick="lockAdminMode()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">🔒 ล็อก</button>
+        `;
+      } else {
+        banner.className = 'rounded-xl border px-3 py-1.5 sm:px-3.5 flex items-center justify-between gap-2 transition bg-amber-50/90 border-amber-200';
+        lockIcon.textContent = '🔒';
+        lockTitle.className = 'text-xs font-bold text-amber-900 truncate';
+        lockTitle.textContent = 'โหมดดูอย่างเดียว (สำหรับเจ้าหน้าที่ทั่วไป)';
+        lockActions.innerHTML = `
+          <button onclick="openPinModal()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm transition active:scale-95">🔑 ใส่ PIN ศูนย์ควบคุม</button>
+        `;
+      }
+
+      // 2. Mode & Batch Buttons
+      const activeModeCls = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 text-white shadow-sm';
+      const inactiveModeCls = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+      document.getElementById('btnMode3').className = state.fieldMode === 3 ? activeModeCls : inactiveModeCls;
+      document.getElementById('btnMode2').className = state.fieldMode === 2 ? activeModeCls : inactiveModeCls;
+
+      const activeBatchCls = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow-sm';
+      document.getElementById('btnBatch70').className = state.batchSize === 70 ? activeBatchCls : inactiveModeCls;
+      document.getElementById('btnBatch35').className = state.batchSize === 35 ? activeBatchCls : inactiveModeCls;
+
+      document.getElementById('totalServed').textContent = `${(state.totalServed || 0).toLocaleString()} คน`;
+
+      // Lock/Unlock Top Buttons
+      ['btnMode3', 'btnMode2', 'btnBatch70', 'btnBatch35', 'btnFillAll', 'btnResetSystem'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !isAdminUnlocked;
+      });
+
+      const nextTent = getRequiredNextTent();
+      const emptySpot = getAvailableSpot();
+      const btnAuto = document.getElementById('btnAutoCall');
+      if (!isAdminUnlocked) {
+        btnAuto.classList.add('hidden');
+      } else {
+        btnAuto.classList.remove('hidden');
+        if (nextTent && emptySpot) {
+          btnAuto.disabled = false;
+          btnAuto.className = 'w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-4 py-3 sm:py-2 rounded-xl shadow-sm transition active:scale-95';
+          btnAuto.textContent = `📢 เรียกเต็นท์ ${nextTent.id} เข้าจุดที่ ${emptySpot}`;
+        } else {
+          btnAuto.disabled = true;
+          btnAuto.className = 'w-full sm:w-auto bg-slate-200 text-slate-500 text-sm font-semibold px-4 py-3 sm:py-2 rounded-xl cursor-not-allowed';
+          btnAuto.textContent = !emptySpot ? 'จุดกลางสนามเต็มทุกจุด' : 'ไม่มีเต็นท์พร้อมเรียก';
+        }
+      }
+
+      // 3. Staging Area Grid
+      const stagingGrid = document.getElementById('stagingGrid');
+      const nextMoveSpot = getNextSpotToMoveTo1();
+      let stagingHtml = '';
+
+      [1, 2, 3].forEach(num => {
+        const isDisabledSpot = num === 3 && state.fieldMode === 2;
+        const data = state.spots[num];
+
+        if (isDisabledSpot) {
+          stagingHtml += `
+            <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-center text-center min-h-[155px] opacity-60">
+              <div class="text-xs font-bold text-slate-400">จุดที่ 3 (ปิดใช้งาน)</div>
+              <div class="text-[11px] text-slate-400 mt-1">กำลังใช้โหมดกลางสนาม 2 จุด</div>
+            </div>
+          `;
+          return;
+        }
+
+        const isSpot1 = num === 1;
+        const isNextMove = !isSpot1 && nextMoveSpot === num;
+        const borderCls = data
+          ? (isSpot1 ? 'border-emerald-400 bg-emerald-50/70 shadow-sm' : 'border-blue-300 bg-blue-50/60')
+          : 'border-dashed border-slate-300 bg-slate-50';
+
+        stagingHtml += `
+          <div class="rounded-2xl border-2 ${borderCls} p-4 flex flex-col justify-between min-h-[165px] transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold ${isSpot1 ? 'text-emerald-800' : 'text-slate-600'}">${getSpotLabel(num)}</span>
+              ${isNextMove ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">คิวเลื่อนเข้าจุด 1</span>' : ''}
+            </div>
+            ${data ? `
+              <div class="my-3 text-center">
+                <div class="text-3xl font-extrabold ${isSpot1 ? 'text-emerald-900' : 'text-blue-900'}">เต็นท์ ${data.tentId}</div>
+                <div class="text-sm font-semibold ${isSpot1 ? 'text-emerald-700' : 'text-blue-700'} mt-0.5">${data.count} คน</div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                ${isSpot1 && isAdminUnlocked ? `
+                  <button onclick="releaseSpot1()" class="w-full py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm active:scale-95 transition">
+                    ปล่อยออกจากสนาม →
+                  </button>
+                ` : ''}
+                ${isAdminUnlocked ? `
+                  <button onclick="cancelSpotCall(${num})" class="w-full py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-semibold text-xs transition">
+                    ↩️ ยกเลิกคิว (ดึงกลับเต็นท์)
+                  </button>
+                ` : ''}
+              </div>
+            ` : `
+              <div class="my-auto text-center py-4">
+                <div class="text-sm font-semibold text-slate-400">ว่าง</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">รอเรียกเต็นท์เข้าพื้นที่</div>
+              </div>
+            `}
+          </div>
+        `;
+      });
+      stagingGrid.innerHTML = stagingHtml;
+
+      // 4. 12 Tents Grid
+      const tentsGrid = document.getElementById('tentsGrid');
+      const nextId = nextTent ? nextTent.id : null;
+      let tentsHtml = '';
+
+      state.tents.forEach(t => {
+        const isNext = t.id === nextId;
+        const pct = Math.min(100, Math.round((t.count / (t.capacity || 70)) * 100));
+        const barColor = t.disabled ? 'bg-slate-300' : (t.count >= 70 ? 'bg-blue-600' : (t.count > 0 ? 'bg-amber-500' : 'bg-slate-200'));
+
+        let cardCls = 'border-slate-200 bg-white';
+        if (t.disabled) cardCls = 'border-slate-200 bg-slate-100/90 opacity-75';
+        else if (isNext) cardCls = 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-300/60 shadow-sm';
+
+        let badgeHtml = '';
+        if (t.disabled) badgeHtml = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-300 text-slate-700">ปิดชั่วคราว</span>';
+        else if (isNext) badgeHtml = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-amber-950">คิวถัดไป</span>';
+        else if (t.count >= 70) badgeHtml = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">เต็ม 70</span>';
+        else if (t.count === 0) badgeHtml = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">ว่าง</span>';
+        else badgeHtml = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">มีคนรอ</span>';
+
+        const canCallThis = isAdminUnlocked && isNext && !!emptySpot && !t.disabled && t.count > 0;
+
+        tentsHtml += `
+          <div class="rounded-2xl border-2 ${cardCls} p-3 flex flex-col justify-between gap-2.5 transition">
+            <div>
+              <div class="flex items-start justify-between gap-1">
+                <div>
+                  <div class="text-base font-extrabold text-slate-900 leading-tight">เต็นท์ ${t.id}</div>
+                  <div class="text-[11px] text-slate-500">วนแล้ว ${t.rounds || 0} รอบ</div>
+                </div>
+                ${badgeHtml}
+              </div>
+
+              <div class="mt-2.5">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-slate-500">จำนวนคน</span>
+                  <span class="font-extrabold text-slate-900">${t.count} / ${t.capacity || 70}</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                  <div class="${barColor} h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            ${isAdminUnlocked ? `
+              <div class="space-y-1.5 pt-1">
+                ${!t.disabled ? `
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="adminUpdateTent('${t.id}', 35)" ${t.count >= 70 ? 'disabled' : ''} class="py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold disabled:opacity-40 transition">+35</button>
+                    <button onclick="adminSetTent('${t.id}', 70)" ${t.count >= 70 ? 'disabled' : ''} class="py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold disabled:opacity-40 transition">เต็ม</button>
+                  </div>
+                  <button onclick="callTentToField('${t.id}')" ${!canCallThis ? 'disabled' : ''} class="w-full py-2.5 sm:py-2 rounded-xl text-xs font-bold transition active:scale-95 ${canCallThis ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-sm' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                    📢 เรียกเข้าจุด
+                  </button>
+                ` : ''}
+                <button onclick="toggleTentDisabled('${t.id}')" class="w-full py-1.5 rounded-xl border text-[11px] font-semibold transition ${t.disabled ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200'}">
+                  ${t.disabled ? '✅ เปิดใช้งานเต็นท์' : '⛔ ปิดเต็นท์ (ข้ามชั่วคราว)'}
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+      tentsGrid.innerHTML = tentsHtml;
+
+      // 5. Activity Log
+      const logBox = document.getElementById('activityLog');
+      const logs = state.logs || [];
+      document.getElementById('logCount').textContent = `${logs.length} รายการ`;
+      logBox.innerHTML = logs.length > 0
+        ? logs.map(line => `<div class="border-b border-slate-800/70 pb-1 last:border-0">${line}</div>`).join('')
+        : '<div class="text-slate-500">ยังไม่มีประวัติความเคลื่อนไหว</div>';
+    }
+
+    function renderStaffView() {
+      const selectEl = document.getElementById('staffTentSelect');
+      if (!selectEl) return;
+      const tentId = selectEl.value || TENT_IDS[0];
+      const t = state.tents.find(x => x.id === tentId);
+      if (!t) return;
+
+      // Check if tent is currently in staging
+      const callBanner = document.getElementById('staffCallBanner');
+      let inSpot = null;
+      [1, 2, 3].forEach(n => {
+        if (state.spots[n] && state.spots[n].tentId === tentId) inSpot = n;
+      });
+
+      if (inSpot) {
+        callBanner.classList.remove('hidden');
+        callBanner.className = inSpot === 1
+          ? 'rounded-xl p-4 text-center font-bold text-white shadow-sm pulse-ring bg-emerald-600'
+          : 'rounded-xl p-4 text-center font-bold text-white shadow-sm pulse-ring bg-blue-600';
+        callBanner.textContent = `📢 เต็นท์ ${tentId} กำลังอยู่ในพื้นที่กลางสนาม (${getSpotLabel(inSpot)})`;
+      } else {
+        callBanner.classList.add('hidden');
+      }
+
+      // Check queue rank for standby notification
+      const nextBanner = document.getElementById('staffNextQueueBanner');
+      const readyList = getOrderedReadyTents();
+      const rankIdx = readyList.findIndex(x => x.id === tentId);
+      const emptySpot = getAvailableSpot();
+
+      if (t.disabled) {
+        nextBanner.classList.remove('hidden');
+        nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-slate-200 text-slate-700 border border-slate-300';
+        nextBanner.innerHTML = `<div class="text-sm font-bold">⛔ เต็นท์ ${tentId} ถูกปิดใช้งานชั่วคราว</div><div class="text-xs mt-0.5">ศูนย์ควบคุมข้ามคิวเต็นท์นี้ไว้ชั่วคราว</div>`;
+      } else if (rankIdx === 0) {
+        nextBanner.classList.remove('hidden');
+        nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-amber-400 text-amber-950 border-2 border-amber-500 pulse-ring';
+        nextBanner.innerHTML = `<div class="text-sm font-extrabold">🔔 เตรียมตัว! เต็นท์ ${tentId} เป็นคิวถัดไป</div><div class="text-xs font-semibold mt-0.5">${emptySpot ? `มีจุดกลางสนามว่างแล้ว (จุดที่ ${emptySpot}) เตรียมเคลื่อนแถว` : 'รอจุดกลางสนามว่าง จะถูกเรียกเป็นลำดับแรก'}</div>`;
+      } else if (rankIdx === 1) {
+        nextBanner.classList.remove('hidden');
+        nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-blue-50 text-blue-900 border border-blue-200';
+        nextBanner.innerHTML = `<div class="text-sm font-bold">⏳ อีก 1 เต็นท์จะถึงคิวของท่าน</div><div class="text-xs text-blue-700 mt-0.5">คิวก่อนหน้าคือ เต็นท์ ${readyList[0].id}</div>`;
+      } else if (rankIdx > 1) {
+        nextBanner.classList.remove('hidden');
+        nextBanner.className = 'rounded-xl p-3 text-center bg-slate-100 text-slate-700 border border-slate-200';
+        nextBanner.innerHTML = `<div class="text-xs font-bold">ลำดับรอเรียกของเต็นท์ ${tentId}: คิวที่ ${rankIdx + 1}</div>`;
+      } else {
+        nextBanner.classList.add('hidden');
+      }
+
+      // Count & Progress
+      document.getElementById('staffCount').textContent = t.count;
+      const pct = Math.min(100, Math.round((t.count / (t.capacity || 70)) * 100));
+      const bar = document.getElementById('staffProgressBar');
+      bar.style.width = `${pct}%`;
+      bar.className = `h-2.5 rounded-full transition-all ${t.count >= 70 ? 'bg-emerald-600' : (t.count > 0 ? 'bg-blue-600' : 'bg-slate-300')}`;
+
+      const statusText = document.getElementById('staffStatusText');
+      if (t.disabled) {
+        statusText.className = 'mt-2 text-xs font-bold text-slate-500';
+        statusText.textContent = 'สถานะ: ปิดใช้งานชั่วคราว';
+      } else if (t.count >= 70) {
+        statusText.className = 'mt-2 text-xs font-bold text-emerald-600';
+        statusText.textContent = `สถานะ: เต็ม 70 คน (วนแล้ว ${t.rounds || 0} รอบ)`;
+      } else if (t.count > 0) {
+        statusText.className = 'mt-2 text-xs font-bold text-blue-600';
+        statusText.textContent = `สถานะ: มีคนรอ ${t.count} คน (วนแล้ว ${t.rounds || 0} รอบ)`;
+      } else {
+        statusText.className = 'mt-2 text-xs font-bold text-slate-500';
+        statusText.textContent = `สถานะ: ว่าง (วนแล้ว ${t.rounds || 0} รอบ)`;
+      }
+
+      // Mini Staging Overview
+      const nextTent = getRequiredNextTent();
+      document.getElementById('staffNextTentLabel').textContent = nextTent ? `คิวถัดไป: เต็นท์ ${nextTent.id}` : 'คิวถัดไป: -';
+
+      const miniEl = document.getElementById('staffMiniStaging');
+      miniEl.innerHTML = [1, 2, 3].map(n => {
+        if (n === 3 && state.fieldMode === 2) {
+          return `<div class="rounded-xl bg-slate-100 border border-slate-200 p-2 opacity-50"><div class="text-[10px] text-slate-400">จุดที่ 3</div><div class="text-xs font-bold text-slate-400 mt-0.5">ปิด</div></div>`;
+        }
+        const s = state.spots[n];
+        const isMine = s && s.tentId === tentId;
+        return `
+          <div class="rounded-xl border p-2 ${isMine ? 'bg-emerald-50 border-emerald-400' : (s ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-200')}">
+            <div class="text-[10px] font-semibold text-slate-500">จุดที่ ${n}</div>
+            <div class="text-sm font-extrabold ${s ? 'text-slate-900' : 'text-slate-400'} mt-0.5">${s ? s.tentId : 'ว่าง'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDisplayView() {
+      const grid = document.getElementById('tvStagingGrid');
+      const spotsToShow = state.fieldMode === 2 ? [1, 2] : [1, 2, 3];
+      grid.className = state.fieldMode === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'grid grid-cols-1 md:grid-cols-3 gap-6';
+
+      grid.innerHTML = spotsToShow.map(num => {
+        const s = state.spots[num];
+        const isSpot1 = num === 1;
+        return `
+          <div class="rounded-3xl p-6 sm:p-8 border-2 text-center flex flex-col justify-between min-h-[230px] ${
+            s
+              ? (isSpot1 ? 'bg-emerald-950/60 border-emerald-400 shadow-lg shadow-emerald-900/30' : 'bg-blue-950/50 border-blue-400')
+              : 'bg-slate-800/50 border-slate-700'
+          }">
+            <div class="text-base sm:text-lg font-bold ${isSpot1 ? 'text-emerald-300' : 'text-blue-300'}">${getSpotLabel(num)}</div>
+            ${s ? `
+              <div class="my-4">
+                <div class="text-5xl sm:text-6xl font-extrabold text-white tracking-tight">เต็นท์ ${s.tentId}</div>
+                <div class="text-xl sm:text-2xl font-bold ${isSpot1 ? 'text-emerald-300' : 'text-blue-200'} mt-2">${s.count} คน</div>
+              </div>
+              <div class="text-xs font-semibold uppercase tracking-widest ${isSpot1 ? 'text-emerald-400' : 'text-slate-400'}">
+                ${isSpot1 ? 'เชิญเข้าถวายดอกไม้จันทน์' : 'กรุณารอสักครู่'}
+              </div>
+            ` : `
+              <div class="my-auto text-3xl font-bold text-slate-600">ว่าง</div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      const nextTent = getRequiredNextTent();
+      document.getElementById('tvNextTent').textContent = nextTent ? `เต็นท์ ${nextTent.id} (${Math.min(nextTent.count, state.batchSize)} คน)` : '-';
+    }
+
+    function renderSummaryView() {
+      let totalRounds = 0;
+      let waitingTents = 0;
+      let activeTents = 0;
+      let maxRounds = 0;
+      let topTents = [];
+      let ngRounds = 0, ngPeople = 0, joRounds = 0, joPeople = 0;
+
+      state.tents.forEach(t => {
+        const r = Number(t.rounds) || 0;
+        const sc = Number(t.servedCount) || 0;
+        totalRounds += r;
+        waitingTents += Number(t.count) || 0;
+        if (!t.disabled) activeTents++;
+        if (r > maxRounds) { maxRounds = r; topTents = [t.id]; }
+        else if (r === maxRounds && r > 0) { topTents.push(t.id); }
+
+        if (t.id.startsWith('ง')) { ngRounds += r; ngPeople += sc; }
+        else { joRounds += r; joPeople += sc; }
+      });
+
+      const inField = [1, 2, 3].reduce((acc, n) => acc + (state.spots[n] ? Number(state.spots[n].count) || 0 : 0), 0);
+
+      document.getElementById('sumTotalRounds').textContent = `${totalRounds.toLocaleString()} รอบ`;
+      document.getElementById('sumTotalServed').textContent = `${(state.totalServed || 0).toLocaleString()} คน`;
+      document.getElementById('sumInField').textContent = `กำลังรอกลางสนาม ${inField.toLocaleString()} คน`;
+      document.getElementById('sumWaitingTents').textContent = `${waitingTents.toLocaleString()} คน`;
+      document.getElementById('sumActiveTents').textContent = `เปิดใช้งาน ${activeTents} / ${TENT_IDS.length} เต็นท์`;
+      document.getElementById('sumTopTent').textContent = maxRounds > 0 ? `${topTents.slice(0, 2).join(', ')} (${maxRounds})` : '-';
+      document.getElementById('sumAvgRounds').textContent = `เฉลี่ย ${(totalRounds / TENT_IDS.length).toFixed(1)} รอบ / เต็นท์`;
+
+      document.getElementById('sumZoneNgRounds').textContent = `${ngRounds.toLocaleString()} รอบ`;
+      document.getElementById('sumZoneNgPeople').textContent = `เรียกเข้าสนามสะสม ${ngPeople.toLocaleString()} คน`;
+      document.getElementById('sumZoneJoRounds').textContent = `${joRounds.toLocaleString()} รอบ`;
+      document.getElementById('sumZoneJoPeople').textContent = `เรียกเข้าสนามสะสม ${joPeople.toLocaleString()} คน`;
+
+      const listEl = document.getElementById('summaryTentList');
+      listEl.innerHTML = state.tents.map(t => {
+        const r = Number(t.rounds) || 0;
+        const sc = Number(t.servedCount) || 0;
+        const barPct = maxRounds > 0 ? Math.round((r / maxRounds) * 100) : 0;
+        return `
+          <div class="rounded-xl border border-slate-200 p-3.5 flex flex-col gap-2 ${t.disabled ? 'bg-slate-50 opacity-70' : 'bg-white'}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-slate-900">เต็นท์ ${t.id}</span>
+                ${t.disabled ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">ปิด</span>' : ''}
+              </div>
+              <div class="text-sm font-extrabold text-blue-600">${r} รอบ</div>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="bg-blue-600 h-2 rounded-full transition-all" style="width: ${barPct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>เรียกเข้าสนามสะสม: <strong class="text-slate-700">${sc.toLocaleString()} คน</strong></span>
+              <span>รอในเต็นท์: <strong class="text-slate-700">${t.count}/70</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
