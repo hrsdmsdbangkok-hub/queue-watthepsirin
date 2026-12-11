@@ -67,7 +67,7 @@
           </div>
         </div>
 
-        <!-- สถานะการเชื่อมต่อ + ปุ่มเสียงประกาศ (ซ่อนปุ่มเชื่อม Google Sheets บนหน้าเว็บตามต้องการ) -->
+        <!-- สถานะการเชื่อมต่อ + ปุ่มเสียงประกาศ -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             id="syncStatusBadge"
@@ -92,7 +92,7 @@
         </div>
       </div>
 
-      <!-- เมนูสลับหน้าจอสำหรับคอมพิวเตอร์ (ซ่อนบนมือถือ เพราะใช้แถบด้านล่างแทน) -->
+      <!-- เมนูสลับหน้าจอสำหรับคอมพิวเตอร์ -->
       <nav class="hidden md:flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-100">
         <button onclick="switchRole('admin')" data-nav="admin" class="nav-btn px-4 py-1.5 rounded-xl text-sm font-bold transition">
           🎛️ ศูนย์ควบคุม
@@ -188,8 +188,12 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">สถานะเต็นท์พักคอยทั้ง 12 เต็นท์ (เรียงคิว ง1–ง4 → จ1–จ8)</h2>
-            <p class="text-xs font-medium text-slate-600">ระบบบังคับเรียกวนตามลำดับอัตโนมัติ ข้ามเฉพาะเต็นท์ว่างหรือเต็นท์ที่ปิดชั่วคราว</p>
+            <p class="text-xs font-medium text-slate-600">ระบบบังคับเรียกวนตามลำดับเวลาที่รับคนเข้าเต็นท์อัตโนมัติ ข้ามเฉพาะเต็นท์ว่างหรือเต็นท์ที่ปิดชั่วคราว</p>
           </div>
+        </div>
+        <!-- แถบแสดงลำดับคิวรอเรียกแนวนอน (FIFO) -->
+        <div id="queueOrderStrip" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
+          <!-- Render ผ่าน JS -->
         </div>
         <div id="tentsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           <!-- Render ผ่าน JS -->
@@ -471,17 +475,21 @@
         fieldMode: 3,
         batchSize: 70,
         totalServed: 0,
-        seqCounter: 1,
+        seqCounter: 8,
         nextPointerIndex: 0,
         spots: { 1: null, 2: null, 3: null },
-        tents: TENT_IDS.map((id, idx) => ({
-          id,
-          count: idx < 6 ? 70 : (idx === 6 ? 35 : 0),
-          capacity: 70,
-          disabled: false,
-          rounds: 0,
-          servedCount: 0
-        })),
+        tents: TENT_IDS.map((id, idx) => {
+          const count = idx < 6 ? 70 : (idx === 6 ? 35 : 0);
+          return {
+            id,
+            count,
+            capacity: 70,
+            disabled: false,
+            rounds: 0,
+            servedCount: 0,
+            queueSeq: count > 0 ? idx + 1 : 0
+          };
+        }),
         logs: ['เริ่มต้นระบบคิว 12 เต็นท์ (ง1–ง4, จ1–จ8)']
       };
     }
@@ -710,7 +718,7 @@
     }
 
     // =========================================================================
-    // 5. ลอจิกคิวกลางสนาม (FIFO) และลำดับเต็นท์
+    // 5. ลอจิกคิวกลางสนาม (FIFO) และลำดับเต็นท์ตามเวลาเข้าเต็นท์ (queueSeq)
     // =========================================================================
     function getSpotLabel(num) {
       if (num === 1) return 'จุดที่ 1 (ถวายดอกไม้จันทน์)';
@@ -735,13 +743,38 @@
     }
 
     function getReadyTentsInOrder() {
-      const list = [];
-      for (let i = 0; i < TENT_IDS.length; i++) {
-        const idx = (state.nextPointerIndex + i) % TENT_IDS.length;
-        const t = state.tents[idx];
-        if (t && !t.disabled && t.count > 0) list.push(t);
-      }
+      const list = state.tents.filter(t => t && !t.disabled && t.count > 0);
+      list.sort((a, b) => {
+        const qa = Number(a.queueSeq) || 0;
+        const qb = Number(b.queueSeq) || 0;
+        if (qa > 0 && qb > 0 && qa !== qb) return qa - qb;
+        if (qa > 0 && qb === 0) return -1;
+        if (qa === 0 && qb > 0) return 1;
+        const ia = (TENT_IDS.indexOf(a.id) - (state.nextPointerIndex || 0) + TENT_IDS.length) % TENT_IDS.length;
+        const ib = (TENT_IDS.indexOf(b.id) - (state.nextPointerIndex || 0) + TENT_IDS.length) % TENT_IDS.length;
+        return ia - ib;
+      });
       return list;
+    }
+
+    function prioritizeTentFront(tent) {
+      const others = state.tents.filter(x => x && x.id !== tent.id && !x.disabled && x.count > 0 && (Number(x.queueSeq) || 0) > 0);
+      if (others.length === 0) {
+        tent.queueSeq = state.seqCounter++;
+        return;
+      }
+      const minSeq = Math.min(...others.map(x => Number(x.queueSeq)));
+      if (minSeq > 1) {
+        tent.queueSeq = minSeq - 1;
+      } else {
+        let maxSeq = 1;
+        others.forEach(x => {
+          x.queueSeq = (Number(x.queueSeq) || 0) + 1;
+          if (x.queueSeq > maxSeq) maxSeq = x.queueSeq;
+        });
+        tent.queueSeq = 1;
+        state.seqCounter = Math.max(state.seqCounter, maxSeq + 1);
+      }
     }
 
     function getRequiredNextTent() {
@@ -787,6 +820,7 @@
 
       const idx = TENT_IDS.indexOf(requiredTent.id);
       if (requiredTent.count === 0) {
+        requiredTent.queueSeq = 0;
         state.nextPointerIndex = (idx + 1) % TENT_IDS.length;
       }
 
@@ -831,6 +865,7 @@
         t.count = Math.min(70, t.count + spotData.count);
         t.rounds = Math.max(0, (t.rounds || 0) - 1);
         t.servedCount = Math.max(0, (t.servedCount || 0) - spotData.count);
+        prioritizeTentFront(t);
         state.nextPointerIndex = TENT_IDS.indexOf(t.id);
       }
       state.spots[spotNo] = null;
@@ -859,6 +894,11 @@
       const t = state.tents.find(x => x.id === tentId);
       if (!t) return;
       t.disabled = !t.disabled;
+      if (t.disabled) {
+        t.queueSeq = 0;
+      } else if (t.count > 0) {
+        t.queueSeq = state.seqCounter++;
+      }
       addLocalLog(t.disabled ? `⛔ ปิดใช้งานเต็นท์ ${t.id} ชั่วคราว (ข้ามคิว)` : `✅ เปิดใช้งานเต็นท์ ${t.id} อีกครั้ง`);
       showToast(t.disabled ? `ปิดเต็นท์ ${t.id} ชั่วคราว` : `เปิดใช้งานเต็นท์ ${t.id} แล้ว`, 'info');
       enqueueAction({ action: 'toggle_disabled', tentId, pin: verifiedAdminPin });
@@ -868,7 +908,13 @@
       if (!requireAdmin()) return;
       const t = state.tents.find(x => x.id === tentId);
       if (!t || t.disabled) return;
+      const prev = t.count;
       t.count = Math.max(0, Math.min(70, t.count + delta));
+      if (t.count === 0) {
+        t.queueSeq = 0;
+      } else if (prev === 0 || !t.queueSeq) {
+        t.queueSeq = state.seqCounter++;
+      }
       addLocalLog(`อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'update_tent_delta', tentId, delta });
     }
@@ -877,7 +923,13 @@
       if (!requireAdmin()) return;
       const t = state.tents.find(x => x.id === tentId);
       if (!t || t.disabled) return;
+      const prev = t.count;
       t.count = Math.max(0, Math.min(70, count));
+      if (t.count === 0) {
+        t.queueSeq = 0;
+      } else if (prev === 0 || !t.queueSeq) {
+        t.queueSeq = state.seqCounter++;
+      }
       addLocalLog(`ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'set_tent_exact', tentId, count });
     }
@@ -885,7 +937,15 @@
     function confirmFillAll() {
       if (!requireAdmin()) return;
       openConfirmModal('เติมเต็ม 70 คนทุกเต็นท์?', 'ระบบจะตั้งค่าจำนวนคนในทุกเต็นท์ที่เปิดใช้งานเป็น 70 คน', () => {
-        state.tents.forEach(t => { if (!t.disabled) t.count = 70; });
+        state.tents.forEach(t => {
+          if (!t.disabled) {
+            const prev = t.count;
+            t.count = 70;
+            if (prev === 0 || !t.queueSeq) {
+              t.queueSeq = state.seqCounter++;
+            }
+          }
+        });
         addLocalLog('เติมคนเต็ม 70 คนทุกเต็นท์ที่เปิดใช้งาน');
         showToast('เติมเต็ม 70 คนทุกเต็นท์แล้ว', 'success');
         enqueueAction({ action: 'fill_all_tents', pin: verifiedAdminPin });
@@ -914,7 +974,13 @@
         showToast(`เต็นท์ ${tentId} ถูกปิดใช้งานชั่วคราว`, 'error');
         return;
       }
+      const prev = t.count;
       t.count = Math.max(0, Math.min(70, t.count + delta));
+      if (t.count === 0) {
+        t.queueSeq = 0;
+      } else if (prev === 0 || !t.queueSeq) {
+        t.queueSeq = state.seqCounter++;
+      }
       addLocalLog(`เจ้าหน้าที่อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'update_tent_delta', tentId, delta });
     }
@@ -927,7 +993,13 @@
         showToast(`เต็นท์ ${tentId} ถูกปิดใช้งานชั่วคราว`, 'error');
         return;
       }
+      const prev = t.count;
       t.count = Math.max(0, Math.min(70, count));
+      if (t.count === 0) {
+        t.queueSeq = 0;
+      } else if (prev === 0 || !t.queueSeq) {
+        t.queueSeq = state.seqCounter++;
+      }
       addLocalLog(`เจ้าหน้าที่ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'set_tent_exact', tentId, count });
     }
@@ -1320,42 +1392,45 @@
           }
         }
 
+        const spotNameCls = isSpot1 ? 'text-emerald-950' : (isNextMove ? 'text-amber-950' : 'text-slate-900');
+        const spotCountCls = isSpot1 ? 'text-emerald-800' : (isNextMove ? 'text-amber-800' : 'text-slate-700');
+
         stagingHtml += `
-          <div class="rounded-2xl border-2 ${borderCls} p-4 flex flex-col justify-between min-h-[165px] transition">
+          <div class="rounded-2xl border-2 ${borderCls} p-4 flex flex-col justify-between min-h-[195px] transition">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold ${isSpot1 ? 'text-emerald-900' : (isNextMove ? 'text-amber-900' : 'text-slate-700')}">${getSpotLabel(num)}</span>
+              <span class="text-xs font-extrabold ${isSpot1 ? 'text-emerald-900' : (isNextMove ? 'text-amber-900' : 'text-slate-800')}">${getSpotLabel(num)}</span>
               ${spotTopBadge}
             </div>
             ${data ? `
-              <div class="my-3 text-center">
-                <div class="text-3xl font-extrabold ${isSpot1 ? 'text-emerald-950' : (isNextMove ? 'text-amber-950' : 'text-slate-800')}">เต็นท์ ${data.tentId}</div>
-                <div class="text-sm font-bold ${isSpot1 ? 'text-emerald-800' : (isNextMove ? 'text-amber-800' : 'text-slate-600')} mt-0.5">${data.count} คน</div>
+              <div class="text-center my-3">
+                <div class="text-3xl font-extrabold ${spotNameCls} leading-tight">เต็นท์ ${data.tentId}</div>
+                <div class="text-sm font-bold ${spotCountCls} mt-0.5">${data.count} คน</div>
               </div>
-              <div class="flex flex-col gap-1.5">
-                ${isSpot1 && isAdminUnlocked ? `
-                  <button onclick="releaseSpot1()" class="w-full py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm active:scale-95 transition">
-                    ปล่อยออกจากสนาม →
-                  </button>
-                ` : ''}
-                ${!isSpot1 ? `
-                  <div class="w-full py-2 px-3 rounded-xl text-xs font-bold text-center border ${
-                    isNextMove
-                      ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
-                      : 'bg-slate-200 border-slate-300 text-slate-700'
-                  }">
+              <div class="space-y-2">
+                ${isSpot1 ? `
+                  ${isAdminUnlocked ? `
+                    <button onclick="releaseSpot1()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow-sm transition">
+                      ปล่อยออกจากสนาม →
+                    </button>
+                  ` : `
+                    <div class="w-full py-2 rounded-xl bg-emerald-600 text-white text-center font-bold text-xs shadow-sm">
+                      กำลังเข้าถวายดอกไม้จันทน์
+                    </div>
+                  `}
+                ` : `
+                  <div class="w-full py-2 px-3 rounded-xl text-center font-extrabold text-xs ${isNextMove ? 'bg-amber-500 text-white shadow-sm' : 'bg-slate-200 text-slate-800 border border-slate-300'}">
                     ${isNextMove ? '➡️ ลำดับที่ 1: เตรียมเลื่อนเข้าจุดที่ 1' : '🕒 ลำดับที่ 2: รอเลื่อนเข้าจุดที่ 1'}
                   </div>
-                ` : ''}
+                `}
                 ${isAdminUnlocked ? `
-                  <button onclick="cancelSpotCall(${num})" class="w-full py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 font-bold text-xs transition">
+                  <button onclick="cancelSpotCall(${num})" class="w-full py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
                     ↩️ ยกเลิกคิว (ดึงกลับเต็นท์)
                   </button>
                 ` : ''}
               </div>
             ` : `
-              <div class="my-auto text-center py-4">
+              <div class="my-auto text-center py-6">
                 <div class="text-2xl sm:text-3xl font-extrabold text-slate-500">ว่าง</div>
-                <div class="text-xs font-semibold text-slate-500 mt-1">รอเรียกเต็นท์เข้าพื้นที่</div>
               </div>
             `}
           </div>
@@ -1363,13 +1438,46 @@
       });
       stagingGrid.innerHTML = stagingHtml;
 
-      // 4. การ์ดทั้ง 12 เต็นท์
+      // 4. แถบลำดับคิวรอเรียกแนวนอน + การ์ดทั้ง 12 เต็นท์
+      const readyQueueList = getReadyTentsInOrder();
+      const queueRankMap = {};
+      readyQueueList.forEach((item, idx) => {
+        queueRankMap[item.id] = idx + 1;
+      });
+
+      const queueOrderStrip = document.getElementById('queueOrderStrip');
+      if (queueOrderStrip) {
+        if (readyQueueList.length > 0) {
+          const chipsHtml = readyQueueList.map((item, idx) => {
+            const rank = idx + 1;
+            const chipCls = rank === 1
+              ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+              : (rank === 2
+                ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                : 'bg-white text-slate-800 border-slate-300');
+            return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-extrabold whitespace-nowrap ${chipCls}"><span>${rank}.</span><span>${item.id}</span><span class="opacity-80 font-bold text-[11px]">(${item.count})</span></span>`;
+          }).join('<span class="text-slate-400 font-bold text-xs">→</span>');
+
+          queueOrderStrip.innerHTML = `
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="text-xs font-extrabold text-slate-700 mr-1">📋 ลำดับคิวรอเรียก:</span>
+              ${chipsHtml}
+            </div>
+          `;
+        } else {
+          queueOrderStrip.innerHTML = `
+            <div class="text-xs font-bold text-slate-500">📋 ลำดับคิวรอเรียก: ยังไม่มีเต็นท์ที่มีประชาชนรอคิว</div>
+          `;
+        }
+      }
+
       const tentsGrid = document.getElementById('tentsGrid');
       const nextId = nextTent ? nextTent.id : null;
       let tentsHtml = '';
 
       state.tents.forEach(t => {
         const isNext = t.id === nextId;
+        const qRank = queueRankMap[t.id] || 0;
         const pct = Math.min(100, Math.round((t.count / (t.capacity || 70)) * 100));
         const barColor = t.disabled ? 'bg-slate-400' : (t.count >= 70 ? 'bg-blue-600' : (t.count > 0 ? 'bg-amber-500' : 'bg-slate-300'));
 
@@ -1379,11 +1487,23 @@
         else if (t.count === 0) cardCls = 'border-emerald-400 bg-emerald-50/60';
 
         let badgeHtml = '';
-        if (t.disabled) badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-600 text-white">ปิดชั่วคราว</span>';
-        else if (isNext) badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">คิวถัดไป</span>';
-        else if (t.count >= 70) badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-600 text-white">เต็ม 70</span>';
-        else if (t.count === 0) badgeHtml = '<span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">ว่าง</span>';
-        else badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-600 text-white">มีคนรอ</span>';
+        if (t.disabled) {
+          badgeHtml = '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-600 text-white">ปิดชั่วคราว</span>';
+        } else if (isNext) {
+          badgeHtml = '<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">คิวที่ 1 (ถัดไป)</span>';
+        } else if (t.count === 0) {
+          badgeHtml = '<span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">ว่าง</span>';
+        } else {
+          const statusSubBadge = t.count >= 70
+            ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">เต็ม 70</span>'
+            : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-600 text-white">มีคนรอ</span>';
+          badgeHtml = `
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-600 text-white shadow-sm">คิวที่ ${qRank}</span>
+              ${statusSubBadge}
+            </div>
+          `;
+        }
         const canCallThis = isAdminUnlocked && isNext && !!emptySpot && !t.disabled && t.count > 0;
 
         tentsHtml += `
