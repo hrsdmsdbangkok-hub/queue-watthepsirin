@@ -162,6 +162,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-slate-700">โหมดกลางสนาม:</span>
           <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button id="btnMode1" onclick="setFieldMode(1)" class="px-3 py-1 rounded-lg text-xs font-bold transition">1 จุด</button>
             <button id="btnMode2" onclick="setFieldMode(2)" class="px-3 py-1 rounded-lg text-xs font-bold transition">2 จุด</button>
             <button id="btnMode3" onclick="setFieldMode(3)" class="px-3 py-1 rounded-lg text-xs font-bold transition">3 จุด</button>
           </div>
@@ -728,7 +729,7 @@
 
     function getAvailableSpot() {
       if (!state.spots[1]) return 1;
-      if (!state.spots[2]) return 2;
+      if (state.fieldMode >= 2 && !state.spots[2]) return 2;
       if (state.fieldMode === 3 && !state.spots[3]) return 3;
       return null;
     }
@@ -877,7 +878,8 @@
 
     function setFieldMode(mode) {
       if (!requireAdmin()) return;
-      state.fieldMode = mode === 2 ? 2 : 3;
+      const m = Number(mode);
+      state.fieldMode = (m === 1 || m === 2 || m === 3) ? m : 3;
       addLocalLog(`สลับโหมดกลางสนามเป็น ${state.fieldMode} จุด`);
       enqueueAction({ action: 'set_field_mode', mode: state.fieldMode, pin: verifiedAdminPin });
     }
@@ -1321,7 +1323,10 @@
         controlsBar.classList.add('hidden');
       }
 
-      // ปุ่มโหมด 2/3 จุด และขนาด 70/35
+      // ปุ่มโหมด 1/2/3 จุด และขนาด 70/35
+      document.getElementById('btnMode1').className = state.fieldMode === 1
+        ? 'px-3 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm'
+        : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
       document.getElementById('btnMode2').className = state.fieldMode === 2
         ? 'px-3 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm'
         : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
@@ -1368,9 +1373,11 @@
 
       // 3. การ์ดจุดกลางสนาม (1, 2, 3) พร้อมป้ายสถานะสีชัดเจนครบทุกจุด
       const stagingGrid = document.getElementById('stagingGrid');
-      const spotsToShow = state.fieldMode === 2 ? [1, 2] : [1, 2, 3];
+      const spotsToShow = state.fieldMode === 1 ? [1] : (state.fieldMode === 2 ? [1, 2] : [1, 2, 3]);
       const nextMoveSpot = getNextSpotToMoveTo1();
-      stagingGrid.className = state.fieldMode === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5' : 'grid grid-cols-1 md:grid-cols-3 gap-3.5';
+      stagingGrid.className = state.fieldMode === 1
+        ? 'grid grid-cols-1 max-w-md mx-auto gap-3.5'
+        : (state.fieldMode === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5' : 'grid grid-cols-1 md:grid-cols-3 gap-3.5');
 
       let stagingHtml = '';
       spotsToShow.forEach(num => {
@@ -1622,8 +1629,8 @@
 
       const miniEl = document.getElementById('staffMiniStaging');
       miniEl.innerHTML = [1, 2, 3].map(n => {
-        if (n === 3 && state.fieldMode === 2) {
-          return `<div class="rounded-xl bg-slate-100 border border-slate-300 p-2 opacity-60"><div class="text-[11px] font-semibold text-slate-500">จุดที่ 3</div><div class="text-xs font-bold text-slate-500 mt-0.5">ปิด</div></div>`;
+        if (n > state.fieldMode) {
+          return `<div class="rounded-xl bg-slate-100 border border-slate-300 p-2 opacity-60"><div class="text-[11px] font-semibold text-slate-500">จุดที่ ${n}</div><div class="text-xs font-bold text-slate-500 mt-0.5">ปิด</div></div>`;
         }
         const s = state.spots[n];
         const isMine = s && s.tentId === tentId;
@@ -1638,9 +1645,11 @@
 
     function renderDisplayView() {
       const grid = document.getElementById('tvStagingGrid');
-      const spotsToShow = state.fieldMode === 2 ? [1, 2] : [1, 2, 3];
+      const spotsToShow = state.fieldMode === 1 ? [1] : (state.fieldMode === 2 ? [1, 2] : [1, 2, 3]);
       const nextMoveSpot = getNextSpotToMoveTo1();
-      grid.className = state.fieldMode === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'grid grid-cols-1 md:grid-cols-3 gap-6';
+      grid.className = state.fieldMode === 1
+        ? 'grid grid-cols-1 max-w-xl mx-auto gap-6'
+        : (state.fieldMode === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'grid grid-cols-1 md:grid-cols-3 gap-6');
 
       grid.innerHTML = spotsToShow.map(num => {
         const s = state.spots[num];
