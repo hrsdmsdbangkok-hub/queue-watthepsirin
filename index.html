@@ -471,7 +471,12 @@
     // =========================================================================
     // 2. สร้างสถานะเริ่มต้น (Initial State)
     // =========================================================================
+    function getNowTimeStr() {
+      return new Date().toLocaleTimeString('th-TH', { hour12: false });
+    }
+
     function createInitialState() {
+      const initTime = getNowTimeStr();
       return {
         fieldMode: 3,
         batchSize: 70,
@@ -488,7 +493,8 @@
             disabled: false,
             rounds: 0,
             servedCount: 0,
-            queueSeq: count > 0 ? idx + 1 : 0
+            queueSeq: count > 0 ? idx + 1 : 0,
+            queuedAt: count > 0 ? initTime : ''
           };
         }),
         logs: ['เริ่มต้นระบบคิว 12 เต็นท์ (ง1–ง4, จ1–จ8)']
@@ -822,6 +828,7 @@
       const idx = TENT_IDS.indexOf(requiredTent.id);
       if (requiredTent.count === 0) {
         requiredTent.queueSeq = 0;
+        requiredTent.queuedAt = '';
         state.nextPointerIndex = (idx + 1) % TENT_IDS.length;
       }
 
@@ -867,6 +874,7 @@
         t.rounds = Math.max(0, (t.rounds || 0) - 1);
         t.servedCount = Math.max(0, (t.servedCount || 0) - spotData.count);
         prioritizeTentFront(t);
+        if (!t.queuedAt) t.queuedAt = getNowTimeStr();
         state.nextPointerIndex = TENT_IDS.indexOf(t.id);
       }
       state.spots[spotNo] = null;
@@ -898,8 +906,10 @@
       t.disabled = !t.disabled;
       if (t.disabled) {
         t.queueSeq = 0;
+        t.queuedAt = '';
       } else if (t.count > 0) {
         t.queueSeq = state.seqCounter++;
+        t.queuedAt = getNowTimeStr();
       }
       addLocalLog(t.disabled ? `⛔ ปิดใช้งานเต็นท์ ${t.id} ชั่วคราว (ข้ามคิว)` : `✅ เปิดใช้งานเต็นท์ ${t.id} อีกครั้ง`);
       showToast(t.disabled ? `ปิดเต็นท์ ${t.id} ชั่วคราว` : `เปิดใช้งานเต็นท์ ${t.id} แล้ว`, 'info');
@@ -914,8 +924,10 @@
       t.count = Math.max(0, Math.min(70, t.count + delta));
       if (t.count === 0) {
         t.queueSeq = 0;
+        t.queuedAt = '';
       } else if (prev === 0 || !t.queueSeq) {
         t.queueSeq = state.seqCounter++;
+        t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'update_tent_delta', tentId, delta });
@@ -929,8 +941,10 @@
       t.count = Math.max(0, Math.min(70, count));
       if (t.count === 0) {
         t.queueSeq = 0;
+        t.queuedAt = '';
       } else if (prev === 0 || !t.queueSeq) {
         t.queueSeq = state.seqCounter++;
+        t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'set_tent_exact', tentId, count });
@@ -939,12 +953,14 @@
     function confirmFillAll() {
       if (!requireAdmin()) return;
       openConfirmModal('เติมเต็ม 70 คนทุกเต็นท์?', 'ระบบจะตั้งค่าจำนวนคนในทุกเต็นท์ที่เปิดใช้งานเป็น 70 คน', () => {
+        const nowTime = getNowTimeStr();
         state.tents.forEach(t => {
           if (!t.disabled) {
             const prev = t.count;
             t.count = 70;
             if (prev === 0 || !t.queueSeq) {
               t.queueSeq = state.seqCounter++;
+              t.queuedAt = nowTime;
             }
           }
         });
@@ -980,8 +996,10 @@
       t.count = Math.max(0, Math.min(70, t.count + delta));
       if (t.count === 0) {
         t.queueSeq = 0;
+        t.queuedAt = '';
       } else if (prev === 0 || !t.queueSeq) {
         t.queueSeq = state.seqCounter++;
+        t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`เจ้าหน้าที่อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'update_tent_delta', tentId, delta });
@@ -999,8 +1017,10 @@
       t.count = Math.max(0, Math.min(70, count));
       if (t.count === 0) {
         t.queueSeq = 0;
+        t.queuedAt = '';
       } else if (prev === 0 || !t.queueSeq) {
         t.queueSeq = state.seqCounter++;
+        t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`เจ้าหน้าที่ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
       enqueueAction({ action: 'set_tent_exact', tentId, count });
@@ -1520,6 +1540,7 @@
                 <div>
                   <div class="text-base font-extrabold text-slate-900 leading-tight">เต็นท์ ${t.id}</div>
                   <div class="text-xs font-medium text-slate-600">วนแล้ว ${t.rounds || 0} รอบ</div>
+                  ${!t.disabled && t.count > 0 && t.queuedAt ? `<div class="text-[11px] font-bold text-slate-600 mt-0.5">🕒 เข้าคิว ${t.queuedAt}</div>` : ''}
                 </div>
                 ${badgeHtml}
               </div>
@@ -1584,15 +1605,19 @@
       } else if (rankIdx === 0) {
         nextBanner.classList.remove('hidden');
         nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-amber-500 text-white border-2 border-amber-600 pulse-ring';
-        nextBanner.innerHTML = `<div class="text-sm font-extrabold">🔔 เตรียมตัว! เต็นท์ ${tentId} เป็นคิวถัดไป</div><div class="text-xs font-semibold mt-0.5 text-amber-50">${emptySpot ? `มีจุดกลางสนามว่างแล้ว (จุดที่ ${emptySpot}) เตรียมเคลื่อนแถว` : 'รอจุดกลางสนามว่าง จะถูกเรียกเป็นลำดับแรก'}</div>`;
+        nextBanner.innerHTML = `<div class="text-sm font-extrabold">🔔 เตรียมตัว! เต็นท์ ${tentId} เป็นคิวถัดไป</div><div class="text-xs font-semibold mt-0.5 text-amber-50">${emptySpot ? `มีจุดกลางสนามว่างแล้ว (จุดที่ ${emptySpot}) เตรียมเคลื่อนแถว` : 'รอจุดกลางสนามว่าง จะถูกเรียกเป็นลำดับแรก'}</div>${t.queuedAt ? `<div class="text-[11px] font-bold mt-1 text-amber-100">🕒 เข้าคิวเมื่อ ${t.queuedAt} น.</div>` : ''}`;
       } else if (rankIdx === 1) {
+        const prevTent = readyList[0];
+        const timeCompare = (prevTent.queuedAt || t.queuedAt)
+          ? `<div class="text-[11px] font-bold text-blue-900 mt-1">🕒 เต็นท์ ${prevTent.id} (${prevTent.queuedAt || '-'}) • ของท่าน (${t.queuedAt || '-'})</div>`
+          : '';
         nextBanner.classList.remove('hidden');
         nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-blue-100 text-blue-950 border border-blue-300';
-        nextBanner.innerHTML = `<div class="text-sm font-bold">⏳ อีก 1 เต็นท์จะถึงคิวของท่าน</div><div class="text-xs font-semibold text-blue-800 mt-0.5">คิวก่อนหน้าคือ เต็นท์ ${readyList[0].id}</div>`;
+        nextBanner.innerHTML = `<div class="text-sm font-bold">⏳ อีก 1 เต็นท์จะถึงคิวของท่าน</div><div class="text-xs font-semibold text-blue-800 mt-0.5">คิวก่อนหน้าคือ เต็นท์ ${prevTent.id}</div>${timeCompare}`;
       } else if (rankIdx > 1) {
         nextBanner.classList.remove('hidden');
         nextBanner.className = 'rounded-xl p-3.5 text-center shadow-sm bg-indigo-50 text-indigo-950 border-2 border-indigo-400';
-        nextBanner.innerHTML = `<div class="flex items-center justify-center flex-wrap gap-2 text-sm sm:text-base font-extrabold"><span>📋 ลำดับรอเรียกของเต็นท์ ${tentId}:</span><span class="px-3 py-0.5 rounded-full bg-indigo-600 text-white text-base sm:text-lg font-extrabold shadow-sm">คิวที่ ${rankIdx + 1}</span></div>`;
+        nextBanner.innerHTML = `<div class="flex items-center justify-center flex-wrap gap-2 text-sm sm:text-base font-extrabold"><span>📋 ลำดับรอเรียกของเต็นท์ ${tentId}:</span><span class="px-3 py-0.5 rounded-full bg-indigo-600 text-white text-base sm:text-lg font-extrabold shadow-sm">คิวที่ ${rankIdx + 1}</span></div>${t.queuedAt ? `<div class="text-xs font-bold text-indigo-800 mt-1">🕒 เข้าคิวเมื่อ ${t.queuedAt} น.</div>` : ''}`;
       } else {
         nextBanner.classList.add('hidden');
       }
