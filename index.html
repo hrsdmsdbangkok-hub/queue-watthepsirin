@@ -576,6 +576,9 @@
 
     let toastTimer = null;
     let confirmCallback = null;
+    let releaseCooldownUntil = 0;
+    let lastReleasedTentId = '';
+    let releaseCooldownTimer = null;
 
     // =========================================================================
     // 2. สร้างสถานะเริ่มต้น (Initial State)
@@ -1129,8 +1132,18 @@
 
     function releaseSpot1() {
       if (!requireAdmin()) return;
+      if (Date.now() < releaseCooldownUntil) return;
       const leaving = state.spots[1];
       if (!leaving) return;
+
+      lastReleasedTentId = leaving.tentId;
+      releaseCooldownUntil = Date.now() + 2000;
+      clearTimeout(releaseCooldownTimer);
+      releaseCooldownTimer = setTimeout(() => {
+        releaseCooldownUntil = 0;
+        lastReleasedTentId = '';
+        renderAdminView();
+      }, 2050);
 
       state.totalServed += leaving.count;
       state.spots[1] = null;
@@ -1147,7 +1160,7 @@
         showToast(`ปล่อยเต็นท์ ${leaving.tentId} ออกจากสนามแล้ว`, 'success');
       }
 
-      enqueueAction({ action: 'release_spot1', pin: verifiedAdminPin });
+      enqueueAction({ action: 'release_spot1', expectedSeq: leaving.seq, expectedTentId: leaving.tentId, pin: verifiedAdminPin });
     }
 
     function cancelSpotCall(spotNo) {
@@ -1942,6 +1955,7 @@
 
         const spotNameCls = isSpot1 ? 'text-emerald-950' : (isNextMove ? 'text-amber-950' : 'text-slate-900');
         const spotCountCls = isSpot1 ? 'text-emerald-800' : (isNextMove ? 'text-amber-800' : 'text-slate-700');
+        const inReleaseCooldown = isSpot1 && Date.now() < releaseCooldownUntil;
 
         stagingHtml += `
           <div class="rounded-2xl border-2 ${borderCls} p-4 flex flex-col justify-between min-h-[195px] transition">
@@ -1957,9 +1971,15 @@
               <div class="space-y-2">
                 ${isSpot1 ? `
                   ${isAdminUnlocked ? `
-                    <button onclick="releaseSpot1()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow-sm transition">
-                      ปล่อยออกจากสนาม →
-                    </button>
+                    ${inReleaseCooldown ? `
+                      <button disabled class="w-full py-2.5 rounded-xl bg-slate-300 text-slate-700 font-extrabold text-sm cursor-not-allowed transition">
+                        ✓ ปล่อย เต็นท์ ${lastReleasedTentId} แล้ว
+                      </button>
+                    ` : `
+                      <button onclick="releaseSpot1()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow-sm transition">
+                        ปล่อยออกจากสนาม →
+                      </button>
+                    `}
                   ` : `
                     <div class="w-full py-2 rounded-xl bg-emerald-600 text-white text-center font-bold text-xs shadow-sm">
                       กำลังเข้าถวายดอกไม้จันทน์
@@ -1977,8 +1997,9 @@
                 ` : ''}
               </div>
             ` : `
-              <div class="my-auto text-center py-6">
+              <div class="my-auto text-center py-6 space-y-2">
                 <div class="text-2xl sm:text-3xl font-extrabold text-slate-500">ว่าง</div>
+                ${inReleaseCooldown ? `<div class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-extrabold">✓ ปล่อย เต็นท์ ${lastReleasedTentId} แล้ว</div>` : ''}
               </div>
             `}
           </div>
