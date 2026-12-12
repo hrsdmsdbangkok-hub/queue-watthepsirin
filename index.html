@@ -70,6 +70,16 @@
         <!-- สถานะการเชื่อมต่อ + ปุ่มเสียงประกาศ -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
+            id="btnOperatorBadge"
+            onclick="openOperatorModal()"
+            title="ตั้งชื่อผู้ใช้งานสำหรับบันทึกในประวัติ (Log)"
+            class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition"
+          >
+            <span>👤</span>
+            <span id="operatorBadgeText" class="max-w-[72px] sm:max-w-[110px] truncate">ตั้งชื่อ</span>
+          </button>
+
+          <button
             id="syncStatusBadge"
             onclick="manualRefresh()"
             title="แตะเพื่อรีเฟรชข้อมูลล่าสุด"
@@ -177,6 +187,9 @@
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="confirmFillAll()" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition">
             👥 เติมเต็ม 70 ทุกเต็นท์
+          </button>
+          <button onclick="confirmClearAllTents()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition">
+            🧹 เคลียร์ 0 ทุกเต็นท์
           </button>
           <button onclick="confirmResetDemo()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold transition">
             🔄 รีเซ็ตระบบ
@@ -426,13 +439,40 @@
   </div>
 
   <!-- ==================== MODAL: ยืนยันคำสั่ง (แทน confirm()) ==================== -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="confirmCard" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <h3 id="confirmTitle" class="text-lg font-extrabold text-slate-900">ยืนยันการดำเนินการ</h3>
       <p id="confirmMessage" class="text-sm font-medium text-slate-600"></p>
+      <div id="confirmAlertBox" class="hidden rounded-xl bg-rose-50 border-2 border-rose-300 p-3 text-xs font-extrabold text-rose-800 leading-relaxed"></div>
       <div class="flex gap-2">
         <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">ยกเลิก</button>
         <button id="btnConfirmOk" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ระบุชื่อเจ้าหน้าที่ (บันทึก Log) ==================== -->
+  <div id="operatorModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">👤 ชื่อเจ้าหน้าที่ผู้ใช้งาน</h3>
+        <button onclick="closeOperatorModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">&times;</button>
+      </div>
+      <p class="text-xs font-medium text-slate-600 leading-relaxed">
+        กรอกชื่อครั้งเดียว ระบบจะจำไว้ในเครื่องนี้เพื่อบันทึกในประวัติ (Log) หากไม่กรอก ระบบจะใช้รหัสเครื่องอัตโนมัติ:
+        <strong id="operatorDevicePreview" class="text-slate-800">-</strong>
+      </p>
+      <input
+        id="operatorNameInput"
+        type="text"
+        maxlength="40"
+        placeholder="เช่น สมชาย / จนท.ง1 (ไม่บังคับ)"
+        onkeydown="if(event.key==='Enter') saveOperatorName()"
+        class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold"
+      />
+      <div class="flex gap-2 pt-1">
+        <button onclick="skipOperatorName()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">ใช้รหัสเครื่อง</button>
+        <button onclick="saveOperatorName()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm">บันทึกชื่อ</button>
       </div>
     </div>
   </div>
@@ -450,12 +490,17 @@
     const LS_URL_KEY = 'stadium_queue_gs_url_v2';
     const LS_STATE_KEY = 'stadium_queue_local_state_v2';
     const LS_LOCAL_PIN_KEY = 'stadium_queue_local_pin_v2';
+    const LS_OPERATOR_NAME_KEY = 'stadium_queue_operator_name_v1';
+    const LS_DEVICE_ID_KEY = 'stadium_queue_device_id_v1';
+    const LS_OPERATOR_SKIPPED_KEY = 'stadium_queue_operator_skipped_v1';
 
     let gsUrl = '';
     let state = null;
     let currentRole = 'admin';
     let isAdminUnlocked = false;
     let verifiedAdminPin = '';
+    let operatorName = '';
+    let deviceId = '';
     let soundEnabled = false;
     let pollTimer = null;
 
@@ -551,9 +596,17 @@
         currentRole = paramRole;
       }
 
+      initOperatorIdentity();
       switchRole(currentRole, false);
       updateClock();
       setInterval(updateClock, 1000);
+
+      // เด้งถามชื่อครั้งแรกเฉพาะหน้าเจ้าหน้าที่เต็นท์ หากยังไม่เคยกรอกหรือกดข้าม
+      try {
+        if (currentRole === 'staff' && !operatorName && !localStorage.getItem(LS_OPERATOR_SKIPPED_KEY)) {
+          setTimeout(() => openOperatorModal(), 350);
+        }
+      } catch (e) {}
 
       if (gsUrl) {
         updateSyncBadge('syncing', 'กำลังเชื่อมต่อ...');
@@ -657,6 +710,9 @@
     }
 
     function enqueueAction(payload) {
+      if (payload && !payload.actor) {
+        payload.actor = getActorLabel();
+      }
       lastMutationAt = Date.now();
       saveLocalState();
       renderAll();
@@ -719,9 +775,91 @@
 
     function addLocalLog(msg) {
       const now = new Date().toLocaleTimeString('th-TH', { hour12: false });
+      const actor = getActorLabel();
+      const fullMsg = actor ? `${msg} (โดย: ${actor})` : msg;
       state.logs = state.logs || [];
-      state.logs.unshift(`[${now}] ${msg}`);
+      state.logs.unshift(`[${now}] ${fullMsg}`);
       if (state.logs.length > 30) state.logs.pop();
+    }
+
+    // =========================================================================
+    // 4.5 ระบบระบุตัวตนผู้ใช้งาน (ชื่อที่จำไว้ + บทบาท + รหัสเครื่องอัตโนมัติ)
+    // =========================================================================
+    function getDeviceTypeLabel() {
+      const ua = navigator.userAgent || '';
+      if (/iPad/i.test(ua)) return 'iPad';
+      if (/iPhone/i.test(ua)) return 'iPhone';
+      if (/Android/i.test(ua)) return 'Android';
+      return 'PC';
+    }
+
+    function initOperatorIdentity() {
+      try {
+        deviceId = localStorage.getItem(LS_DEVICE_ID_KEY) || '';
+        if (!deviceId) {
+          const randHex = Math.floor(Math.random() * 0xFFF).toString(16).toUpperCase().padStart(3, '0');
+          deviceId = `${getDeviceTypeLabel()} #${randHex}`;
+          localStorage.setItem(LS_DEVICE_ID_KEY, deviceId);
+        }
+        operatorName = (localStorage.getItem(LS_OPERATOR_NAME_KEY) || '').trim();
+      } catch (e) {
+        if (!deviceId) deviceId = 'Device #000';
+      }
+      updateOperatorBadge();
+    }
+
+    function updateOperatorBadge() {
+      const el = document.getElementById('operatorBadgeText');
+      if (el) {
+        el.textContent = operatorName || deviceId || 'ตั้งชื่อ';
+      }
+    }
+
+    function getActorLabel(roleOverride) {
+      const r = roleOverride || (currentRole === 'staff' ? 'staff' : 'admin');
+      const roleLabel = r === 'staff' ? 'หน้าเต็นท์' : 'ศูนย์ควบคุม';
+      return operatorName ? `${operatorName} • ${roleLabel}` : `${roleLabel} • ${deviceId}`;
+    }
+
+    function openOperatorModal() {
+      const input = document.getElementById('operatorNameInput');
+      const preview = document.getElementById('operatorDevicePreview');
+      if (preview) preview.textContent = deviceId;
+      if (input) input.value = operatorName;
+      document.getElementById('operatorModal').classList.remove('hidden');
+      setTimeout(() => { if (input) input.focus(); }, 100);
+    }
+
+    function closeOperatorModal() {
+      document.getElementById('operatorModal').classList.add('hidden');
+    }
+
+    function saveOperatorName() {
+      const input = document.getElementById('operatorNameInput');
+      const val = (input ? input.value : '').trim().slice(0, 40);
+      operatorName = val;
+      try {
+        if (val) {
+          localStorage.setItem(LS_OPERATOR_NAME_KEY, val);
+        } else {
+          localStorage.removeItem(LS_OPERATOR_NAME_KEY);
+        }
+        localStorage.setItem(LS_OPERATOR_SKIPPED_KEY, '1');
+      } catch (e) {}
+      updateOperatorBadge();
+      closeOperatorModal();
+      showToast(val ? `บันทึกชื่อผู้ใช้งาน: ${val}` : `ใช้รหัสเครื่องอัตโนมัติ (${deviceId})`, 'success');
+    }
+
+    function skipOperatorName() {
+      operatorName = '';
+      try {
+        localStorage.removeItem(LS_OPERATOR_NAME_KEY);
+        localStorage.setItem(LS_OPERATOR_SKIPPED_KEY, '1');
+      } catch (e) {}
+      updateOperatorBadge();
+      closeOperatorModal();
+      showToast(`ใช้รหัสเครื่องอัตโนมัติ (${deviceId})`, 'info');
     }
 
     // =========================================================================
@@ -970,6 +1108,54 @@
       });
     }
 
+    function confirmAdminClearTent(tentId) {
+      if (!requireAdmin()) return;
+      const t = state.tents.find(x => x.id === tentId);
+      if (!t || t.disabled || t.count === 0) return;
+
+      openConfirmModal(
+        `⚠️ ยืนยันเคลียร์เต็นท์ ${t.id} เป็น 0?`,
+        `ปัจจุบันเต็นท์ ${t.id} มีประชาชนรออยู่ ${t.count} คน${t.queuedAt ? ` (เข้าคิวเวลา ${t.queuedAt} น.)` : ''}`,
+        () => {
+          adminSetTent(tentId, 0);
+          showToast(`เคลียร์เต็นท์ ${tentId} เป็น 0 เรียบร้อยแล้ว`, 'info');
+        },
+        {
+          prominent: true,
+          alertText: `คำเตือน: การเคลียร์เป็น 0 จะล้างจำนวนคน ลำดับคิว และเวลาเข้าคิวของเต็นท์ ${t.id} ออกทันที!`,
+          okText: 'ยืนยัน เคลียร์เป็น 0'
+        }
+      );
+    }
+
+    function confirmClearAllTents() {
+      if (!requireAdmin()) return;
+      const activeTents = state.tents.filter(t => !t.disabled && t.count > 0);
+      const totalPeople = activeTents.reduce((sum, t) => sum + t.count, 0);
+
+      openConfirmModal(
+        '⚠️ ยืนยันเคลียร์ 0 ทุกเต็นท์?',
+        `ระบบจะตั้งค่าจำนวนคนเป็น 0 ในทุกเต็นท์ที่เปิดใช้งาน (ปัจจุบันมีประชาชนรอ ${totalPeople.toLocaleString()} คน ใน ${activeTents.length} เต็นท์)`,
+        () => {
+          state.tents.forEach(t => {
+            if (!t.disabled) {
+              t.count = 0;
+              t.queueSeq = 0;
+              t.queuedAt = '';
+            }
+          });
+          addLocalLog('🧹 เคลียร์จำนวนคนเป็น 0 ทุกเต็นท์ที่เปิดใช้งาน (ล้างคิวรอทั้งหมด)');
+          showToast('เคลียร์ 0 ทุกเต็นท์เรียบร้อยแล้ว', 'info');
+          enqueueAction({ action: 'clear_all_tents', pin: verifiedAdminPin });
+        },
+        {
+          prominent: true,
+          alertText: 'คำเตือน: ลำดับคิวและเวลาเข้าคิวของทุกเต็นท์จะถูกล้างออกทั้งหมด! (จุดกลางสนามและยอดสะสมเดิมจะไม่ถูกลบ)',
+          okText: 'ยืนยัน เคลียร์ 0 ทุกเต็นท์'
+        }
+      );
+    }
+
     function confirmResetDemo() {
       if (!requireAdmin()) return;
       openConfirmModal('ยืนยันรีเซ็ตระบบ?', 'ระบบจะล้างจุดกลางสนาม รีเซ็ตยอดสะสมและรอบทั้งหมดกลับเป็นค่าเริ่มต้น', () => {
@@ -1154,7 +1340,7 @@
         const res = await fetch(gsUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'change_pin', currentPin, newPin })
+          body: JSON.stringify({ action: 'change_pin', currentPin, newPin, actor: getActorLabel('admin') })
         });
         const data = await res.json();
         if (data && data.ok) {
@@ -1248,35 +1434,58 @@
     function switchRole(role, scrollTop = true) {
       currentRole = role;
       ['admin', 'staff', 'display', 'summary'].forEach(r => {
-        const sec = document.getElementById(`view${r.charAt(0).toUpperCase() + r.slice(1)}`);
-        if (sec) sec.classList.toggle('hidden', r !== role);
+        const viewId = 'view' + r.charAt(0).toUpperCase() + r.slice(1);
+        const viewEl = document.getElementById(viewId);
+        if (viewEl) viewEl.classList.toggle('hidden', r !== role);
       });
 
-      // Desktop nav styling
       document.querySelectorAll('.nav-btn').forEach(btn => {
-        const active = btn.dataset.nav === role;
+        const active = btn.getAttribute('data-nav') === role;
         btn.className = active
-          ? 'nav-btn px-4 py-1.5 rounded-xl text-sm font-bold bg-slate-900 text-white shadow-sm transition'
-          : 'nav-btn px-4 py-1.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+          ? 'nav-btn px-4 py-1.5 rounded-xl text-sm font-bold transition bg-slate-900 text-white shadow-sm'
+          : 'nav-btn px-4 py-1.5 rounded-xl text-sm font-bold transition text-slate-600 hover:bg-slate-100 hover:text-slate-900';
       });
 
-      // Mobile bottom nav styling
       document.querySelectorAll('.mnav-btn').forEach(btn => {
-        const active = btn.dataset.mnav === role;
+        const active = btn.getAttribute('data-mnav') === role;
         btn.className = active
-          ? 'mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-50 text-emerald-700 transition'
-          : 'mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold text-slate-500 transition';
+          ? 'mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition bg-slate-900 text-white shadow-sm'
+          : 'mnav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition text-slate-600 hover:bg-slate-100';
       });
 
       renderAll();
       if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function openConfirmModal(title, message, onConfirm) {
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
+    function openConfirmModal(title, message, onConfirm, options = {}) {
+      const card = document.getElementById('confirmCard');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const alertBox = document.getElementById('confirmAlertBox');
+      const okBtn = document.getElementById('btnConfirmOk');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+
+      if (options.prominent) {
+        card.className = 'bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border-2 border-rose-500 ring-4 ring-rose-500/20 space-y-4';
+        titleEl.className = 'text-xl font-extrabold text-rose-700';
+        msgEl.className = 'text-sm font-bold text-slate-800';
+        alertBox.textContent = options.alertText || '';
+        alertBox.classList.toggle('hidden', !options.alertText);
+        okBtn.textContent = options.okText || 'ยืนยัน';
+        okBtn.className = 'flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-sm shadow-md transition';
+      } else {
+        card.className = 'bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4';
+        titleEl.className = 'text-lg font-extrabold text-slate-900';
+        msgEl.className = 'text-sm font-medium text-slate-600';
+        alertBox.classList.add('hidden');
+        okBtn.textContent = options.okText || 'ยืนยัน';
+        okBtn.className = 'flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm';
+      }
+
       confirmCallback = onConfirm;
-      document.getElementById('btnConfirmOk').onclick = () => {
+      okBtn.onclick = () => {
         const cb = confirmCallback;
         closeConfirmModal();
         if (cb) cb();
@@ -1559,16 +1768,17 @@
             ${isAdminUnlocked ? `
               <div class="space-y-1.5 pt-1">
                 ${!t.disabled ? `
-                  <div class="grid grid-cols-2 gap-1.5">
+                  <div class="grid grid-cols-3 gap-1.5">
                     <button onclick="adminUpdateTent('${t.id}', 35)" ${t.count >= 70 ? 'disabled' : ''} class="py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold disabled:opacity-40 transition">+35</button>
                     <button onclick="adminSetTent('${t.id}', 70)" ${t.count >= 70 ? 'disabled' : ''} class="py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold disabled:opacity-40 transition">เต็ม</button>
+                    <button onclick="confirmAdminClearTent('${t.id}')" ${t.count === 0 ? 'disabled' : ''} title="เคลียร์เต็นท์เป็น 0" class="py-1.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-extrabold disabled:opacity-40 transition">0</button>
                   </div>
                   <button onclick="callTentToField('${t.id}')" ${!canCallThis ? 'disabled' : ''} class="w-full py-2.5 sm:py-2 rounded-xl text-xs font-bold transition active:scale-95 ${canCallThis ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm' : 'bg-slate-200 text-slate-500 cursor-not-allowed'}">
-                    📢 เรียกเข้าจุด
+                    ${canCallThis ? `📢 เรียกเข้าจุดที่ ${emptySpot}` : (t.count === 0 ? 'เต็นท์ว่าง' : (!emptySpot ? 'กลางสนามเต็ม' : '⏳ รอคิวก่อนหน้า'))}
                   </button>
                 ` : ''}
-                <button onclick="toggleTentDisabled('${t.id}')" class="w-full py-1.5 rounded-xl border text-[11px] font-bold transition ${t.disabled ? 'border-emerald-400 bg-emerald-100 text-emerald-900 hover:bg-emerald-200' : 'border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'}">
-                  ${t.disabled ? '✅ เปิดใช้งานเต็นท์' : '⛔ ปิดเต็นท์ (ข้ามชั่วคราว)'}
+                <button onclick="toggleTentDisabled('${t.id}')" class="w-full py-1.5 rounded-lg border text-[11px] font-bold transition ${t.disabled ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800' : 'border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600'}">
+                  ${t.disabled ? '✅ เปิดใช้งานเต็นท์' : '⛔ ปิดเต็นท์ชั่วคราว'}
                 </button>
               </div>
             ` : ''}
@@ -1577,11 +1787,24 @@
       });
       tentsGrid.innerHTML = tentsHtml;
 
-      // 5. ประวัติความเคลื่อนไหว
+      // 5. ประวัติความเคลื่อนไหว (แสดงป้ายชื่อผู้ทำท้ายบรรทัดอย่างสุภาพ)
       const logsList = document.getElementById('logsList');
       const logs = state.logs || [];
+      const escapeHtml = (str) => String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
       logsList.innerHTML = logs.length
-        ? logs.map(l => `<div class="py-1 border-b border-slate-100 last:border-0">${l}</div>`).join('')
+        ? logs.map(l => {
+            const match = String(l).match(/^(.*?)\s*\(โดย:\s*(.+)\)\s*$/);
+            if (match) {
+              const mainText = escapeHtml(match[1]);
+              const actorText = escapeHtml(match[2]);
+              return `<div class="py-1.5 border-b border-slate-100 last:border-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><span>${mainText}</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">👤 ${actorText}</span></div>`;
+            }
+            return `<div class="py-1.5 border-b border-slate-100 last:border-0">${escapeHtml(l)}</div>`;
+          }).join('')
         : '<div class="text-slate-400">ยังไม่มีประวัติความเคลื่อนไหว</div>';
     }
 
