@@ -1137,13 +1137,13 @@
       if (!leaving) return;
 
       lastReleasedTentId = leaving.tentId;
-      releaseCooldownUntil = Date.now() + 2000;
+      releaseCooldownUntil = Date.now() + 4000;
       clearTimeout(releaseCooldownTimer);
       releaseCooldownTimer = setTimeout(() => {
         releaseCooldownUntil = 0;
         lastReleasedTentId = '';
         renderAdminView();
-      }, 2050);
+      }, 4050);
 
       state.totalServed += leaving.count;
       state.spots[1] = null;
