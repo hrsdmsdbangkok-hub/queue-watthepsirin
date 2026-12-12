@@ -529,6 +529,9 @@
         <button onclick="skipOperatorName()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">ใช้รหัสเครื่อง</button>
         <button onclick="saveOperatorName()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm">บันทึกชื่อ</button>
       </div>
+      <button id="btnLogoutAllModal" onclick="logoutAllAuth()" class="hidden w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm transition">
+        🚪 ออกจากระบบ (ล้างรหัส PIN ที่จำไว้ทั้งหมด)
+      </button>
     </div>
   </div>
 
@@ -681,6 +684,7 @@
         updateSyncBadge('syncing', 'กำลังเชื่อมต่อ...');
         fetchStateFromSheet(true);
         startPolling();
+        validateSavedPinsOnStartup();
       } else {
         updateSyncBadge('local', 'โหมดทดลอง (Local)');
       }
@@ -820,9 +824,11 @@
               try { localStorage.removeItem(LS_SAVED_ADMIN_PIN_KEY); } catch (e) {}
               actionQueue = [];
               pendingWrites = 0;
+              lastMutationAt = 0;
               showToast(data.error || 'รหัส PIN ถูกเปลี่ยน กรุณาปลดล็อกใหม่', 'error');
               fetchStateFromSheet(false);
               renderAll();
+              openPinModal();
               break;
             } else if (data && data.code === 'INVALID_STAFF_PIN') {
               isStaffUnlocked = false;
@@ -830,6 +836,7 @@
               try { localStorage.removeItem(LS_SAVED_STAFF_PIN_KEY); } catch (e) {}
               actionQueue = [];
               pendingWrites = 0;
+              lastMutationAt = 0;
               showToast(data.error || 'รหัส PIN เจ้าหน้าที่เต็นท์ถูกเปลี่ยน กรุณาปลดล็อกใหม่', 'error');
               fetchStateFromSheet(false);
               renderAll();
@@ -905,10 +912,70 @@
     function openOperatorModal() {
       const input = document.getElementById('operatorNameInput');
       const preview = document.getElementById('operatorDevicePreview');
+      const logoutBtn = document.getElementById('btnLogoutAllModal');
       if (preview) preview.textContent = deviceId;
       if (input) input.value = operatorName;
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !isAdminUnlocked && !isStaffUnlocked);
       document.getElementById('operatorModal').classList.remove('hidden');
       setTimeout(() => { if (input) input.focus(); }, 100);
+    }
+
+    function logoutAllAuth() {
+      isAdminUnlocked = false;
+      verifiedAdminPin = '';
+      isStaffUnlocked = false;
+      verifiedStaffPin = '';
+      try {
+        localStorage.removeItem(LS_SAVED_ADMIN_PIN_KEY);
+        localStorage.removeItem(LS_SAVED_STAFF_PIN_KEY);
+      } catch (e) {}
+      closeOperatorModal();
+      renderAll();
+      showToast('ออกจากระบบและล้างรหัส PIN ที่จำไว้ทั้งหมดแล้ว', 'info');
+    }
+
+    async function validateSavedPinsOnStartup() {
+      if (!gsUrl) return;
+      let changed = false;
+
+      if (isAdminUnlocked && verifiedAdminPin) {
+        try {
+          const res = await fetch(gsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'verify_pin', pin: verifiedAdminPin })
+          });
+          const data = await res.json();
+          if (!data || !data.ok || !data.valid) {
+            isAdminUnlocked = false;
+            verifiedAdminPin = '';
+            try { localStorage.removeItem(LS_SAVED_ADMIN_PIN_KEY); } catch (e) {}
+            changed = true;
+          }
+        } catch (e) {}
+      }
+
+      if (isStaffUnlocked && verifiedStaffPin) {
+        try {
+          const res = await fetch(gsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'verify_staff_pin', pin: verifiedStaffPin })
+          });
+          const data = await res.json();
+          if (!data || !data.ok || !data.valid) {
+            isStaffUnlocked = false;
+            verifiedStaffPin = '';
+            try { localStorage.removeItem(LS_SAVED_STAFF_PIN_KEY); } catch (e) {}
+            changed = true;
+          }
+        } catch (e) {}
+      }
+
+      if (changed) {
+        renderAll();
+        showToast('รหัส PIN ถูกเปลี่ยน ระบบได้ออกจากระบบให้อัตโนมัติ กรุณาปลดล็อกด้วยรหัสใหม่', 'info');
+      }
     }
 
     function closeOperatorModal() {
@@ -916,20 +983,20 @@
     }
 
     function saveOperatorName() {
-      const input = document.getElementById('operatorNameInput');
-      const val = (input ? input.value : '').trim().slice(0, 40);
+      const val = (document.getElementById('operatorNameInput').value || '').trim().slice(0, 40);
       operatorName = val;
       try {
-        if (val) {
-          localStorage.setItem(LS_OPERATOR_NAME_KEY, val);
+        if (operatorName) {
+          localStorage.setItem(LS_OPERATOR_NAME_KEY, operatorName);
+          localStorage.removeItem(LS_OPERATOR_SKIPPED_KEY);
         } else {
           localStorage.removeItem(LS_OPERATOR_NAME_KEY);
         }
-        localStorage.setItem(LS_OPERATOR_SKIPPED_KEY, '1');
       } catch (e) {}
       updateOperatorBadge();
       closeOperatorModal();
-      showToast(val ? `บันทึกชื่อผู้ใช้งาน: ${val}` : `ใช้รหัสเครื่องอัตโนมัติ (${deviceId})`, 'success');
+      renderAll();
+      showToast(operatorName ? `บันทึกชื่อผู้ใช้งาน: ${operatorName}` : `ใช้รหัสเครื่อง: ${deviceId}`, 'success');
     }
 
     function skipOperatorName() {
@@ -940,16 +1007,17 @@
       } catch (e) {}
       updateOperatorBadge();
       closeOperatorModal();
-      showToast(`ใช้รหัสเครื่องอัตโนมัติ (${deviceId})`, 'info');
+      renderAll();
+      showToast(`ใช้รหัสเครื่องอัตโนมัติ: ${deviceId}`, 'info');
     }
 
     // =========================================================================
-    // 5. ลอจิกคิวกลางสนาม (FIFO) และลำดับเต็นท์ตามเวลาเข้าเต็นท์ (queueSeq)
+    // 5. ลอจิกคำนวณจุดกลางสนาม (FIFO) และลำดับคิวเต็นท์ (ตามเวลาเข้าเต็นท์)
     // =========================================================================
     function getSpotLabel(num) {
       if (num === 1) return 'จุดที่ 1 (ถวายดอกไม้จันทน์)';
-      if (num === 2) return 'จุดที่ 2 (จุดพักคอย 1)';
-      return 'จุดที่ 3 (จุดพักคอย 2)';
+      if (num === 2) return 'จุดที่ 2 (พักคอย 1)';
+      return 'จุดที่ 3 (พักคอย 2)';
     }
 
     function getAvailableSpot() {
@@ -960,17 +1028,17 @@
     }
 
     function getNextSpotToMoveTo1() {
-      const s2 = state.spots[2];
-      const s3 = state.spots[3];
-      if (s2 && s3) return s2.seq < s3.seq ? 2 : 3;
-      if (s2) return 2;
-      if (s3) return 3;
+      if (state.spots[2] && state.spots[3]) {
+        return state.spots[2].seq < state.spots[3].seq ? 2 : 3;
+      }
+      if (state.spots[2]) return 2;
+      if (state.spots[3]) return 3;
       return null;
     }
 
     function getReadyTentsInOrder() {
-      const list = state.tents.filter(t => t && !t.disabled && t.count > 0);
-      list.sort((a, b) => {
+      const ready = state.tents.filter(t => t && !t.disabled && t.count > 0);
+      ready.sort((a, b) => {
         const qa = Number(a.queueSeq) || 0;
         const qb = Number(b.queueSeq) || 0;
         if (qa > 0 && qb > 0 && qa !== qb) return qa - qb;
@@ -980,7 +1048,7 @@
         const ib = (TENT_IDS.indexOf(b.id) - (state.nextPointerIndex || 0) + TENT_IDS.length) % TENT_IDS.length;
         return ia - ib;
       });
-      return list;
+      return ready;
     }
 
     function prioritizeTentFront(tent) {
@@ -1106,7 +1174,15 @@
     function setFieldMode(mode) {
       if (!requireAdmin()) return;
       const m = Number(mode);
-      state.fieldMode = (m === 1 || m === 2 || m === 3) ? m : 3;
+      const nextMode = (m === 1 || m === 2 || m === 3) ? m : 3;
+      const blockedSpots = [];
+      if (nextMode < 3 && state.spots[3]) blockedSpots.push(`จุดที่ 3 (เต็นท์ ${state.spots[3].tentId})`);
+      if (nextMode < 2 && state.spots[2]) blockedSpots.push(`จุดที่ 2 (เต็นท์ ${state.spots[2].tentId})`);
+      if (blockedSpots.length > 0) {
+        showToast(`ไม่สามารถลดเป็น ${nextMode} จุดได้ เพราะยังมีคิวอยู่ที่ ${blockedSpots.join(' และ ')}`, 'error');
+        return;
+      }
+      state.fieldMode = nextMode;
       addLocalLog(`สลับโหมดกลางสนามเป็น ${state.fieldMode} จุด`);
       enqueueAction({ action: 'set_field_mode', mode: state.fieldMode, pin: verifiedAdminPin });
     }
@@ -1770,7 +1846,7 @@
           <div class="flex items-center gap-1.5">
             <button onclick="openChangePinModal()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold transition">⚙️ เปลี่ยน PIN</button>
             <button onclick="openSetupModal()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold transition">🗄️ Sheet</button>
-            <button onclick="lockAdminMode()" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">🔒 ล็อก</button>
+            <button onclick="lockAdminMode()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">🚪 ออกจากระบบ</button>
           </div>
         `;
         controlsBar.classList.remove('hidden');
@@ -2052,7 +2128,7 @@
       const staffAuthBanner = document.getElementById('staffAuthBanner');
       if (staffAuthBanner) {
         if (isStaffUnlocked && operatorName) {
-          staffAuthBanner.innerHTML = `<span class="text-emerald-700 font-bold">🔓 ปลดล็อกแล้ว (${operatorName})</span> <button onclick="lockStaffMode()" class="ml-1.5 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold">🔒 ล็อก</button>`;
+          staffAuthBanner.innerHTML = `<span class="text-emerald-700 font-bold">🔓 ปลดล็อกแล้ว (${operatorName})</span> <button onclick="lockStaffMode()" class="ml-1.5 px-2.5 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">🚪 ออกจากระบบ</button>`;
         } else {
           staffAuthBanner.innerHTML = `<span class="text-amber-700 font-bold">🔒 โหมดดูอย่างเดียว</span> <button onclick="openStaffPinModal()" class="ml-1 px-2 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">🔑 ปลดล็อก</button>`;
         }
