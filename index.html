@@ -229,7 +229,7 @@
         <div class="flex items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-slate-900">⛺ หน้าจอเจ้าหน้าที่ประจำเต็นท์</h2>
-            <p class="text-xs font-medium text-slate-600">อัปเดตจำนวนประชาชนในเต็นท์ได้ทันที (ไม่ต้องใส่ PIN)</p>
+            <div id="staffAuthBanner" class="text-xs font-medium text-slate-600 mt-0.5"></div>
           </div>
           <select id="staffTentSelect" onchange="onStaffTentChange()" class="px-3.5 py-2 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-950 font-extrabold text-base focus:outline-none">
             <!-- Options ผ่าน JS -->
@@ -367,21 +367,31 @@
 
   <!-- ==================== MODAL: ใส่รหัส PIN ศูนย์ควบคุม ==================== -->
   <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
       <div class="flex items-center justify-between">
         <h3 class="text-lg font-extrabold text-slate-900">🔑 ปลดล็อกสิทธิ์ศูนย์ควบคุม</h3>
         <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">&times;</button>
       </div>
-      <p class="text-xs font-medium text-slate-600">กรอกรหัส PIN กลางของศูนย์ควบคุมเพื่อเปิดใช้งานปุ่มเรียกคิว ปล่อยแถว และจัดการเต็นท์</p>
-      <input
-        id="pinInput"
-        type="password"
-        inputmode="numeric"
-        maxlength="12"
-        placeholder="กรอกรหัส PIN (ค่าเริ่มต้น 1234)"
-        onkeydown="if(event.key==='Enter') submitPin()"
-        class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-center text-xl font-extrabold tracking-widest"
-      />
+      <p class="text-xs font-medium text-slate-600">กรอกชื่อเจ้าหน้าที่และรหัส PIN ศูนย์ควบคุมครั้งเดียว ระบบจะจำไว้ในเครื่องตลอดงาน</p>
+      <div class="space-y-2.5">
+        <input
+          id="adminNameInput"
+          type="text"
+          maxlength="40"
+          placeholder="ชื่อผู้ควบคุม (จำเป็น)"
+          onkeydown="if(event.key==='Enter') document.getElementById('pinInput').focus()"
+          class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold"
+        />
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="12"
+          placeholder="รหัส PIN ศูนย์ควบคุม (ค่าเริ่มต้น 1234)"
+          onkeydown="if(event.key==='Enter') submitPin()"
+          class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-center text-xl font-extrabold tracking-widest"
+        />
+      </div>
       <div id="pinError" class="hidden text-xs font-bold text-rose-600 text-center"></div>
       <div class="flex gap-2">
         <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">ยกเลิก</button>
@@ -396,6 +406,47 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: ใส่ชื่อและรหัส PIN เจ้าหน้าที่เต็นท์ ==================== -->
+  <div id="staffPinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">⛺ ยืนยันสิทธิ์เจ้าหน้าที่เต็นท์</h3>
+        <button onclick="closeStaffPinModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">&times;</button>
+      </div>
+      <p class="text-xs font-medium text-slate-600">กรอกชื่อเจ้าหน้าที่และรหัส PIN เต็นท์เพียงครั้งเดียว ระบบจะจำไว้ในเครื่องนี้เพื่อบันทึกในประวัติ (Log)</p>
+      <div class="space-y-2.5">
+        <input
+          id="staffNameInput"
+          type="text"
+          maxlength="40"
+          placeholder="ชื่อเจ้าหน้าที่ (จำเป็น)"
+          onkeydown="if(event.key==='Enter') document.getElementById('staffPinInput').focus()"
+          class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold"
+        />
+        <input
+          id="staffPinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="12"
+          placeholder="รหัส PIN เจ้าหน้าที่เต็นท์ (ค่าเริ่มต้น 5678)"
+          onkeydown="if(event.key==='Enter') submitStaffPin()"
+          class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none text-center text-xl font-extrabold tracking-widest"
+        />
+      </div>
+      <div id="staffPinError" class="hidden text-xs font-bold text-rose-600 text-center"></div>
+      <div class="flex gap-2">
+        <button onclick="closeStaffPinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">ยกเลิก</button>
+        <button id="btnSubmitStaffPin" onclick="submitStaffPin()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm">ยืนยันและปลดล็อก</button>
+      </div>
+      <div class="pt-2 border-t border-slate-100 text-center">
+        <button onclick="toggleForgotStaffPinInfo()" class="text-xs font-bold text-slate-500 hover:text-slate-800 underline">ลืมรหัส PIN เต็นท์?</button>
+        <div id="forgotStaffPinInfo" class="hidden mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 text-left leading-relaxed">
+          กรุณาสอบถามศูนย์ควบคุม หรือตรวจสอบรหัสได้ที่ <strong>Google Sheets → แท็บ Config → แถว staffPin</strong> ครับ
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: เปลี่ยนรหัส PIN กลาง ==================== -->
   <div id="changePinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
@@ -405,7 +456,11 @@
       </div>
       <p class="text-xs font-medium text-slate-600">รหัส PIN ใหม่จะถูกบันทึกไปยังแท็บ Config ใน Google Sheets และมีผลทันทีกับทุกเครื่อง</p>
       <div class="space-y-2.5">
-        <input id="curPinInput" type="password" inputmode="numeric" placeholder="รหัส PIN ปัจจุบัน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold" />
+        <select id="changePinType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:border-blue-600 focus:outline-none text-sm font-bold text-slate-800">
+          <option value="admin">รหัสศูนย์ควบคุม (adminPin)</option>
+          <option value="staff">รหัสเจ้าหน้าที่เต็นท์ (staffPin)</option>
+        </select>
+        <input id="curPinInput" type="password" inputmode="numeric" placeholder="รหัส PIN ศูนย์ควบคุมปัจจุบัน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold" />
         <input id="newPinInput" type="password" inputmode="numeric" placeholder="รหัส PIN ใหม่ (อย่างน้อย 4 หลัก)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-bold" />
       </div>
       <div id="changePinError" class="hidden text-xs font-bold text-rose-600 text-center"></div>
@@ -490,6 +545,9 @@
     const LS_URL_KEY = 'stadium_queue_gs_url_v2';
     const LS_STATE_KEY = 'stadium_queue_local_state_v2';
     const LS_LOCAL_PIN_KEY = 'stadium_queue_local_pin_v2';
+    const LS_LOCAL_STAFF_PIN_KEY = 'stadium_queue_local_staff_pin_v1';
+    const LS_SAVED_ADMIN_PIN_KEY = 'stadium_queue_saved_admin_pin_v1';
+    const LS_SAVED_STAFF_PIN_KEY = 'stadium_queue_saved_staff_pin_v1';
     const LS_OPERATOR_NAME_KEY = 'stadium_queue_operator_name_v1';
     const LS_DEVICE_ID_KEY = 'stadium_queue_device_id_v1';
     const LS_OPERATOR_SKIPPED_KEY = 'stadium_queue_operator_skipped_v1';
@@ -499,6 +557,9 @@
     let currentRole = 'admin';
     let isAdminUnlocked = false;
     let verifiedAdminPin = '';
+    let isStaffUnlocked = false;
+    let verifiedStaffPin = '';
+    let pendingStaffAction = null;
     let operatorName = '';
     let deviceId = '';
     let soundEnabled = false;
@@ -597,16 +658,24 @@
       }
 
       initOperatorIdentity();
+
+      // กู้คืนสถานะการปลดล็อกที่จำไว้ในเครื่อง (ทั้งศูนย์ควบคุมและเจ้าหน้าที่เต็นท์)
+      try {
+        const savedAdminPin = (localStorage.getItem(LS_SAVED_ADMIN_PIN_KEY) || '').trim();
+        if (savedAdminPin && operatorName) {
+          verifiedAdminPin = savedAdminPin;
+          isAdminUnlocked = true;
+        }
+        const savedStaffPin = (localStorage.getItem(LS_SAVED_STAFF_PIN_KEY) || '').trim();
+        if (savedStaffPin && operatorName) {
+          verifiedStaffPin = savedStaffPin;
+          isStaffUnlocked = true;
+        }
+      } catch (e) {}
+
       switchRole(currentRole, false);
       updateClock();
       setInterval(updateClock, 1000);
-
-      // เด้งถามชื่อครั้งแรกเฉพาะหน้าเจ้าหน้าที่เต็นท์ หากยังไม่เคยกรอกหรือกดข้าม
-      try {
-        if (currentRole === 'staff' && !operatorName && !localStorage.getItem(LS_OPERATOR_SKIPPED_KEY)) {
-          setTimeout(() => openOperatorModal(), 350);
-        }
-      } catch (e) {}
 
       if (gsUrl) {
         updateSyncBadge('syncing', 'กำลังเชื่อมต่อ...');
@@ -748,11 +817,23 @@
             if (data && data.code === 'INVALID_PIN') {
               isAdminUnlocked = false;
               verifiedAdminPin = '';
+              try { localStorage.removeItem(LS_SAVED_ADMIN_PIN_KEY); } catch (e) {}
               actionQueue = [];
               pendingWrites = 0;
               showToast(data.error || 'รหัส PIN ถูกเปลี่ยน กรุณาปลดล็อกใหม่', 'error');
               fetchStateFromSheet(false);
               renderAll();
+              break;
+            } else if (data && data.code === 'INVALID_STAFF_PIN') {
+              isStaffUnlocked = false;
+              verifiedStaffPin = '';
+              try { localStorage.removeItem(LS_SAVED_STAFF_PIN_KEY); } catch (e) {}
+              actionQueue = [];
+              pendingWrites = 0;
+              showToast(data.error || 'รหัส PIN เจ้าหน้าที่เต็นท์ถูกเปลี่ยน กรุณาปลดล็อกใหม่', 'error');
+              fetchStateFromSheet(false);
+              renderAll();
+              openStaffPinModal();
               break;
             } else {
               showToast((data && data.error) || 'บันทึกคำสั่งไม่สำเร็จ', 'error');
@@ -1068,7 +1149,7 @@
         t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
-      enqueueAction({ action: 'update_tent_delta', tentId, delta });
+      enqueueAction({ action: 'update_tent_delta', tentId, delta, pin: verifiedAdminPin, role: 'admin' });
     }
 
     function adminSetTent(tentId, count) {
@@ -1085,20 +1166,40 @@
         t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
-      enqueueAction({ action: 'set_tent_exact', tentId, count });
+      enqueueAction({ action: 'set_tent_exact', tentId, count, pin: verifiedAdminPin, role: 'admin' });
+    }
+
+    function confirmAdminClearTent(tentId) {
+      if (!requireAdmin()) return;
+      const t = state.tents.find(x => x.id === tentId);
+      if (!t || t.disabled || t.count === 0) return;
+      const timeNote = t.queuedAt ? ` (เข้าคิวเวลา ${t.queuedAt})` : '';
+      openConfirmModal(
+        `⚠️ ยืนยันเคลียร์เต็นท์ ${t.id} เป็น 0?`,
+        `ปัจจุบันเต็นท์ ${t.id} มีประชาชนอยู่ ${t.count}/70 คน${timeNote}`,
+        () => {
+          adminSetTent(t.id, 0);
+          showToast(`เคลียร์เต็นท์ ${t.id} เป็น 0 คนแล้ว`, 'info');
+        },
+        {
+          prominent: true,
+          alertText: `คำเตือน: การเคลียร์เป็น 0 จะล้างจำนวนคนและยกเลิกลำดับคิวรอเรียกของเต็นท์ ${t.id} ทันที กรุณาตรวจสอบให้แน่ใจก่อนกดยืนยัน`,
+          okText: `ยืนยันเคลียร์ ${t.id} เป็น 0`
+        }
+      );
     }
 
     function confirmFillAll() {
       if (!requireAdmin()) return;
-      openConfirmModal('เติมเต็ม 70 คนทุกเต็นท์?', 'ระบบจะตั้งค่าจำนวนคนในทุกเต็นท์ที่เปิดใช้งานเป็น 70 คน', () => {
-        const nowTime = getNowTimeStr();
+      openConfirmModal('เติมคนเต็ม 70 ทุกเต็นท์', 'ต้องการเติมจำนวนประชาชนให้เต็ม 70 คนในทุกเต็นท์ที่เปิดใช้งานใช่หรือไม่?', () => {
+        const nowStr = getNowTimeStr();
         state.tents.forEach(t => {
           if (!t.disabled) {
             const prev = t.count;
             t.count = 70;
             if (prev === 0 || !t.queueSeq) {
               t.queueSeq = state.seqCounter++;
-              t.queuedAt = nowTime;
+              t.queuedAt = nowStr;
             }
           }
         });
@@ -1108,34 +1209,13 @@
       });
     }
 
-    function confirmAdminClearTent(tentId) {
-      if (!requireAdmin()) return;
-      const t = state.tents.find(x => x.id === tentId);
-      if (!t || t.disabled || t.count === 0) return;
-
-      openConfirmModal(
-        `⚠️ ยืนยันเคลียร์เต็นท์ ${t.id} เป็น 0?`,
-        `ปัจจุบันเต็นท์ ${t.id} มีประชาชนรออยู่ ${t.count} คน${t.queuedAt ? ` (เข้าคิวเวลา ${t.queuedAt} น.)` : ''}`,
-        () => {
-          adminSetTent(tentId, 0);
-          showToast(`เคลียร์เต็นท์ ${tentId} เป็น 0 เรียบร้อยแล้ว`, 'info');
-        },
-        {
-          prominent: true,
-          alertText: `คำเตือน: การเคลียร์เป็น 0 จะล้างจำนวนคน ลำดับคิว และเวลาเข้าคิวของเต็นท์ ${t.id} ออกทันที!`,
-          okText: 'ยืนยัน เคลียร์เป็น 0'
-        }
-      );
-    }
-
     function confirmClearAllTents() {
       if (!requireAdmin()) return;
-      const activeTents = state.tents.filter(t => !t.disabled && t.count > 0);
-      const totalPeople = activeTents.reduce((sum, t) => sum + t.count, 0);
-
+      const totalPeople = state.tents.reduce((s, t) => s + (t.disabled ? 0 : t.count), 0);
+      const activeWithPeople = state.tents.filter(t => !t.disabled && t.count > 0).length;
       openConfirmModal(
-        '⚠️ ยืนยันเคลียร์ 0 ทุกเต็นท์?',
-        `ระบบจะตั้งค่าจำนวนคนเป็น 0 ในทุกเต็นท์ที่เปิดใช้งาน (ปัจจุบันมีประชาชนรอ ${totalPeople.toLocaleString()} คน ใน ${activeTents.length} เต็นท์)`,
+        '⚠️ ยืนยันเคลียร์เป็น 0 ทุกเต็นท์?',
+        `กำลังจะเคลียร์ประชาชนทั้งหมด ${totalPeople.toLocaleString()} คน จาก ${activeWithPeople} เต็นท์ที่เปิดใช้งาน ให้เป็น 0 คน`,
         () => {
           state.tents.forEach(t => {
             if (!t.disabled) {
@@ -1145,32 +1225,54 @@
             }
           });
           addLocalLog('🧹 เคลียร์จำนวนคนเป็น 0 ทุกเต็นท์ที่เปิดใช้งาน (ล้างคิวรอทั้งหมด)');
-          showToast('เคลียร์ 0 ทุกเต็นท์เรียบร้อยแล้ว', 'info');
+          showToast('เคลียร์เป็น 0 ทุกเต็นท์ที่เปิดใช้งานแล้ว', 'info');
           enqueueAction({ action: 'clear_all_tents', pin: verifiedAdminPin });
         },
         {
           prominent: true,
-          alertText: 'คำเตือน: ลำดับคิวและเวลาเข้าคิวของทุกเต็นท์จะถูกล้างออกทั้งหมด! (จุดกลางสนามและยอดสะสมเดิมจะไม่ถูกลบ)',
-          okText: 'ยืนยัน เคลียร์ 0 ทุกเต็นท์'
+          alertText: 'คำเตือนสำคัญ: การดำเนินการนี้จะล้างจำนวนคน ลำดับคิว และเวลาเข้าคิวของทุกเต็นท์ที่เปิดใช้งานทั้งหมด (ไม่กระทบยอดสะสมและคนในจุดกลางสนาม) ไม่สามารถย้อนกลับได้!',
+          okText: 'ยืนยันเคลียร์ 0 ทุกเต็นท์'
         }
       );
     }
 
     function confirmResetDemo() {
       if (!requireAdmin()) return;
-      openConfirmModal('ยืนยันรีเซ็ตระบบ?', 'ระบบจะล้างจุดกลางสนาม รีเซ็ตยอดสะสมและรอบทั้งหมดกลับเป็นค่าเริ่มต้น', () => {
-        state = createInitialState();
+      openConfirmModal('รีเซ็ตระบบกลับเป็นค่าเริ่มต้น', 'ยอดสะสม รอบการเรียก และจุดกลางสนามจะถูกล้างกลับเป็นค่าเริ่มต้น ต้องการดำเนินการต่อหรือไม่?', () => {
+        const nowStr = getNowTimeStr();
+        state.totalServed = 0;
+        state.seqCounter = 8;
+        state.nextPointerIndex = 0;
+        state.spots = { 1: null, 2: null, 3: null };
+        state.tents.forEach((t, idx) => {
+          t.count = idx < 6 ? 70 : (idx === 6 ? 35 : 0);
+          t.disabled = false;
+          t.rounds = 0;
+          t.servedCount = 0;
+          t.queueSeq = t.count > 0 ? idx + 1 : 0;
+          t.queuedAt = t.count > 0 ? nowStr : '';
+        });
+        addLocalLog('รีเซ็ตระบบกลับเป็นค่าเริ่มต้น');
         showToast('รีเซ็ตระบบเรียบร้อยแล้ว', 'info');
         enqueueAction({ action: 'reset_demo', pin: verifiedAdminPin });
       });
     }
 
-    // คำสั่งสำหรับเจ้าหน้าที่เต็นท์ (ไม่ต้องใส่ PIN)
+    // คำสั่งสำหรับเจ้าหน้าที่เต็นท์ (ต้องยืนยันชื่อ + PIN เจ้าหน้าที่เต็นท์ครั้งแรกครั้งเดียว)
     function onStaffTentChange() {
       renderStaffView();
     }
 
+    function requireStaff(onSuccess) {
+      if (!isStaffUnlocked || !operatorName) {
+        openStaffPinModal(onSuccess);
+        return false;
+      }
+      return true;
+    }
+
     function staffUpdateTent(delta) {
+      if (!requireStaff(() => staffUpdateTent(delta))) return;
       const tentId = document.getElementById('staffTentSelect').value;
       const t = state.tents.find(x => x.id === tentId);
       if (!t) return;
@@ -1188,10 +1290,11 @@
         t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`เจ้าหน้าที่อัปเดตเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
-      enqueueAction({ action: 'update_tent_delta', tentId, delta });
+      enqueueAction({ action: 'update_tent_delta', tentId, delta, pin: verifiedStaffPin, role: 'staff' });
     }
 
     function staffSetTent(count) {
+      if (!requireStaff(() => staffSetTent(count))) return;
       const tentId = document.getElementById('staffTentSelect').value;
       const t = state.tents.find(x => x.id === tentId);
       if (!t) return;
@@ -1209,18 +1312,23 @@
         t.queuedAt = getNowTimeStr();
       }
       addLocalLog(`เจ้าหน้าที่ตั้งค่าเต็นท์ ${t.id} เป็น ${t.count}/70 คน`);
-      enqueueAction({ action: 'set_tent_exact', tentId, count });
+      enqueueAction({ action: 'set_tent_exact', tentId, count, pin: verifiedStaffPin, role: 'staff' });
     }
 
     // =========================================================================
-    // 7. ระบบรหัส PIN กลาง (ตรวจสอบกับ Google Sheets)
+    // 7. ระบบรหัส PIN กลาง (ตรวจสอบกับ Google Sheets แยก adminPin / staffPin)
     // =========================================================================
     function openPinModal() {
+      const nameInput = document.getElementById('adminNameInput');
+      if (nameInput) nameInput.value = operatorName || '';
       document.getElementById('pinInput').value = '';
       document.getElementById('pinError').classList.add('hidden');
       document.getElementById('forgotPinInfo').classList.add('hidden');
       document.getElementById('pinModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('pinInput').focus(), 100);
+      setTimeout(() => {
+        if (nameInput && !nameInput.value.trim()) nameInput.focus();
+        else document.getElementById('pinInput').focus();
+      }, 100);
     }
 
     function closePinModal() {
@@ -1232,9 +1340,17 @@
     }
 
     async function submitPin() {
+      const nameVal = (document.getElementById('adminNameInput').value || '').trim().slice(0, 40);
       const entered = document.getElementById('pinInput').value.trim();
       const errEl = document.getElementById('pinError');
       const btn = document.getElementById('btnSubmitPin');
+
+      if (!nameVal) {
+        errEl.textContent = 'กรุณากรอกชื่อผู้ควบคุมก่อนปลดล็อก';
+        errEl.classList.remove('hidden');
+        document.getElementById('adminNameInput').focus();
+        return;
+      }
 
       if (!entered) {
         errEl.textContent = 'กรุณากรอกรหัส PIN';
@@ -1242,14 +1358,24 @@
         return;
       }
 
+      const onUnlockSuccess = () => {
+        operatorName = nameVal;
+        isAdminUnlocked = true;
+        verifiedAdminPin = entered;
+        try {
+          localStorage.setItem(LS_OPERATOR_NAME_KEY, operatorName);
+          localStorage.setItem(LS_SAVED_ADMIN_PIN_KEY, verifiedAdminPin);
+        } catch (e) {}
+        updateOperatorBadge();
+        closePinModal();
+        renderAll();
+        showToast(`ปลดล็อกศูนย์ควบคุมแล้ว (${operatorName})`, 'success');
+      };
+
       if (!gsUrl) {
         const localPin = localStorage.getItem(LS_LOCAL_PIN_KEY) || '1234';
         if (entered === localPin) {
-          isAdminUnlocked = true;
-          verifiedAdminPin = entered;
-          closePinModal();
-          renderAll();
-          showToast('ปลดล็อกสิทธิ์ศูนย์ควบคุมแล้ว', 'success');
+          onUnlockSuccess();
         } else {
           errEl.textContent = 'รหัส PIN ไม่ถูกต้อง';
           errEl.classList.remove('hidden');
@@ -1269,11 +1395,7 @@
         });
         const data = await res.json();
         if (data && data.ok && data.valid) {
-          isAdminUnlocked = true;
-          verifiedAdminPin = entered;
-          closePinModal();
-          renderAll();
-          showToast('ปลดล็อกสิทธิ์ศูนย์ควบคุมเรียบร้อย', 'success');
+          onUnlockSuccess();
         } else {
           errEl.textContent = (data && data.error) || 'รหัส PIN ไม่ถูกต้อง';
           errEl.classList.remove('hidden');
@@ -1290,12 +1412,117 @@
     function lockAdminMode() {
       isAdminUnlocked = false;
       verifiedAdminPin = '';
+      try { localStorage.removeItem(LS_SAVED_ADMIN_PIN_KEY); } catch (e) {}
       renderAll();
       showToast('ล็อกกลับเป็นโหมดดูอย่างเดียวแล้ว', 'info');
     }
 
+    function openStaffPinModal(onSuccess = null) {
+      pendingStaffAction = typeof onSuccess === 'function' ? onSuccess : null;
+      const nameInput = document.getElementById('staffNameInput');
+      if (nameInput) nameInput.value = operatorName || '';
+      document.getElementById('staffPinInput').value = '';
+      document.getElementById('staffPinError').classList.add('hidden');
+      document.getElementById('forgotStaffPinInfo').classList.add('hidden');
+      document.getElementById('staffPinModal').classList.remove('hidden');
+      setTimeout(() => {
+        if (nameInput && !nameInput.value.trim()) nameInput.focus();
+        else document.getElementById('staffPinInput').focus();
+      }, 100);
+    }
+
+    function closeStaffPinModal() {
+      pendingStaffAction = null;
+      document.getElementById('staffPinModal').classList.add('hidden');
+    }
+
+    function toggleForgotStaffPinInfo() {
+      document.getElementById('forgotStaffPinInfo').classList.toggle('hidden');
+    }
+
+    async function submitStaffPin() {
+      const nameVal = (document.getElementById('staffNameInput').value || '').trim().slice(0, 40);
+      const entered = document.getElementById('staffPinInput').value.trim();
+      const errEl = document.getElementById('staffPinError');
+      const btn = document.getElementById('btnSubmitStaffPin');
+
+      if (!nameVal) {
+        errEl.textContent = 'กรุณากรอกชื่อเจ้าหน้าที่ก่อนใช้งาน';
+        errEl.classList.remove('hidden');
+        document.getElementById('staffNameInput').focus();
+        return;
+      }
+
+      if (!entered) {
+        errEl.textContent = 'กรุณากรอกรหัส PIN เจ้าหน้าที่เต็นท์';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const onStaffSuccess = () => {
+        operatorName = nameVal;
+        isStaffUnlocked = true;
+        verifiedStaffPin = entered;
+        try {
+          localStorage.setItem(LS_OPERATOR_NAME_KEY, operatorName);
+          localStorage.setItem(LS_SAVED_STAFF_PIN_KEY, verifiedStaffPin);
+        } catch (e) {}
+        updateOperatorBadge();
+        const cb = pendingStaffAction;
+        closeStaffPinModal();
+        renderAll();
+        showToast(`ยืนยันสิทธิ์เจ้าหน้าที่เต็นท์แล้ว (${operatorName})`, 'success');
+        if (cb) cb();
+      };
+
+      if (!gsUrl) {
+        const localStaffPin = localStorage.getItem(LS_LOCAL_STAFF_PIN_KEY) || '5678';
+        if (entered === localStaffPin) {
+          onStaffSuccess();
+        } else {
+          errEl.textContent = 'รหัส PIN เจ้าหน้าที่เต็นท์ไม่ถูกต้อง';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจ...';
+      errEl.classList.add('hidden');
+
+      try {
+        const res = await fetch(gsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'verify_staff_pin', pin: entered })
+        });
+        const data = await res.json();
+        if (data && data.ok && data.valid) {
+          onStaffSuccess();
+        } else {
+          errEl.textContent = (data && data.error) || 'รหัส PIN เจ้าหน้าที่เต็นท์ไม่ถูกต้อง';
+          errEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        errEl.textContent = 'เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาลองใหม่';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ยืนยันและปลดล็อก';
+      }
+    }
+
+    function lockStaffMode() {
+      isStaffUnlocked = false;
+      verifiedStaffPin = '';
+      try { localStorage.removeItem(LS_SAVED_STAFF_PIN_KEY); } catch (e) {}
+      renderAll();
+      showToast('ล็อกหน้าจอเจ้าหน้าที่เต็นท์แล้ว', 'info');
+    }
+
     function openChangePinModal() {
       if (!requireAdmin()) return;
+      document.getElementById('changePinType').value = 'admin';
       document.getElementById('curPinInput').value = '';
       document.getElementById('newPinInput').value = '';
       document.getElementById('changePinError').classList.add('hidden');
@@ -1307,13 +1534,14 @@
     }
 
     async function saveNewPin() {
+      const pinType = document.getElementById('changePinType').value === 'staff' ? 'staff' : 'admin';
       const currentPin = document.getElementById('curPinInput').value.trim();
       const newPin = document.getElementById('newPinInput').value.trim();
       const errEl = document.getElementById('changePinError');
       const btn = document.getElementById('btnSaveNewPin');
 
       if (!currentPin || newPin.length < 4) {
-        errEl.textContent = 'กรุณากรอกรหัสปัจจุบัน และรหัสใหม่ความยาวอย่างน้อย 4 หลัก';
+        errEl.textContent = 'กรุณากรอกรหัสศูนย์ควบคุมปัจจุบัน และรหัสใหม่ความยาวอย่างน้อย 4 หลัก';
         errEl.classList.remove('hidden');
         return;
       }
@@ -1321,14 +1549,19 @@
       if (!gsUrl) {
         const localPin = localStorage.getItem(LS_LOCAL_PIN_KEY) || '1234';
         if (currentPin !== localPin) {
-          errEl.textContent = 'รหัส PIN ปัจจุบันไม่ถูกต้อง';
+          errEl.textContent = 'รหัส PIN ศูนย์ควบคุมปัจจุบันไม่ถูกต้อง';
           errEl.classList.remove('hidden');
           return;
         }
-        localStorage.setItem(LS_LOCAL_PIN_KEY, newPin);
-        verifiedAdminPin = newPin;
+        if (pinType === 'staff') {
+          localStorage.setItem(LS_LOCAL_STAFF_PIN_KEY, newPin);
+        } else {
+          localStorage.setItem(LS_LOCAL_PIN_KEY, newPin);
+          verifiedAdminPin = newPin;
+          try { localStorage.setItem(LS_SAVED_ADMIN_PIN_KEY, newPin); } catch (e) {}
+        }
         closeChangePinModal();
-        showToast('เปลี่ยนรหัส PIN เรียบร้อยแล้ว', 'success');
+        showToast(pinType === 'staff' ? 'เปลี่ยนรหัส PIN เจ้าหน้าที่เต็นท์เรียบร้อยแล้ว' : 'เปลี่ยนรหัส PIN ศูนย์ควบคุมเรียบร้อยแล้ว', 'success');
         return;
       }
 
@@ -1340,17 +1573,20 @@
         const res = await fetch(gsUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'change_pin', currentPin, newPin, actor: getActorLabel('admin') })
+          body: JSON.stringify({ action: 'change_pin', pinType, currentPin, newPin, actor: getActorLabel('admin') })
         });
         const data = await res.json();
         if (data && data.ok) {
-          verifiedAdminPin = newPin;
+          if (pinType === 'admin') {
+            verifiedAdminPin = newPin;
+            try { localStorage.setItem(LS_SAVED_ADMIN_PIN_KEY, newPin); } catch (e) {}
+          }
           if (data.state) {
             state = data.state;
             renderAll();
           }
           closeChangePinModal();
-          showToast('บันทึกรหัส PIN กลางลง Google Sheets แล้ว', 'success');
+          showToast(pinType === 'staff' ? 'บันทึกรหัส PIN เต็นท์ลง Google Sheets แล้ว' : 'บันทึกรหัส PIN ศูนย์ควบคุมลง Google Sheets แล้ว', 'success');
         } else {
           errEl.textContent = (data && data.error) || 'ไม่สามารถเปลี่ยนรหัส PIN ได้';
           errEl.classList.remove('hidden');
@@ -1812,6 +2048,15 @@
       const tentId = document.getElementById('staffTentSelect').value || 'ง1';
       const t = state.tents.find(x => x.id === tentId);
       if (!t) return;
+
+      const staffAuthBanner = document.getElementById('staffAuthBanner');
+      if (staffAuthBanner) {
+        if (isStaffUnlocked && operatorName) {
+          staffAuthBanner.innerHTML = `<span class="text-emerald-700 font-bold">🔓 ปลดล็อกแล้ว (${operatorName})</span> <button onclick="lockStaffMode()" class="ml-1.5 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold">🔒 ล็อก</button>`;
+        } else {
+          staffAuthBanner.innerHTML = `<span class="text-amber-700 font-bold">🔒 โหมดดูอย่างเดียว</span> <button onclick="openStaffPinModal()" class="ml-1 px-2 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">🔑 ปลดล็อก</button>`;
+        }
+      }
 
       document.getElementById('staffTentNameLabel').textContent = tentId;
 
